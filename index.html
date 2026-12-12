@@ -106,6 +106,7 @@
   #editor { touch-action: none; cursor: crosshair; user-select: none; }
   #editor.tool-select, #editor.tool-erase { cursor: default; }
   #editor.tool-select .hit *, #editor.tool-erase .hit * { cursor: pointer; }
+  #editor .handles * { cursor: move; }
   footer { padding: 0 16px 12px; color: var(--muted); font-size: 13px; }
   footer b { color: var(--text); font-weight: 600; }
   #print-area { display: none; }
@@ -225,10 +226,12 @@
   let curvePhase = 0;      // 0: dragging the chord, 1: choosing the bend
   let selected = -1;
   let moveLast = null, moveStarted = false;
+  let lastTap = { i: -1, t: 0 };
+  let activeHandle = null; // handle of the selected shape being dragged
   const undoStack = [], redoStack = [];
 
   const HINTS = {
-    select: 'Click a cut to select it, drag to move',
+    select: 'Click a cut, then drag it or its handles. Double-click a corner to remove it',
     poly: 'Click each corner. Double-click or Enter to finish',
     free: 'Drag around the area to cut away',
     circle: 'Drag from the centre outward',
@@ -276,6 +279,62 @@
     ? geom(s, `data-i="${i}" fill="none" stroke="transparent" stroke-width="${Math.max(s.w, 16)}" stroke-linecap="round" pointer-events="stroke"`)
     : geom(s, `data-i="${i}" fill="transparent" stroke="transparent" stroke-width="10" pointer-events="all"`);
 
+  // ---- Editing handles for the selected shape
+  function handles(s) {
+    switch (s.type) {
+      case 'line': return [{ x: s.x1, y: s.y1, k: 'end', i: 0 }, { x: s.x2, y: s.y2, k: 'end', i: 1 }];
+      case 'curve': return [
+        { x: s.x1, y: s.y1, k: 'end', i: 0 }, { x: s.x2, y: s.y2, k: 'end', i: 1 },
+        { x: (s.x1 + 2 * s.cx + s.x2) / 4, y: (s.y1 + 2 * s.cy + s.y2) / 4, k: 'bend', i: 0 }];
+      case 'free': return s.pts.map((p, i) => ({ x: p.x, y: p.y, k: 'pt', i }));
+      case 'poly': {
+        const h = s.pts.map((p, i) => ({ x: p.x, y: p.y, k: 'pt', i }));
+        s.pts.forEach((p, i) => {
+          const q = s.pts[(i + 1) % s.pts.length];
+          h.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, k: 'mid', i });
+        });
+        return h;
+      }
+      case 'circle': return [{ x: s.cx + s.r, y: s.cy, k: 'r', i: 0 }];
+      case 'ellipse': return [{ x: s.cx + s.rx, y: s.cy, k: 'rx', i: 0 }, { x: s.cx, y: s.cy - s.ry, k: 'ry', i: 0 }];
+      case 'rect': return [[s.x, s.y], [s.x + s.w2, s.y], [s.x + s.w2, s.y + s.h], [s.x, s.y + s.h]]
+        .map(([x, y], i) => ({ x, y, k: 'corner', i }));
+    }
+    return [];
+  }
+  function applyHandle(s, h, p) {
+    switch (h.k) {
+      case 'end': if (h.i === 0) { s.x1 = p.x; s.y1 = p.y; } else { s.x2 = p.x; s.y2 = p.y; } break;
+      case 'bend': s.cx = 2 * p.x - (s.x1 + s.x2) / 2; s.cy = 2 * p.y - (s.y1 + s.y2) / 2; break;
+      case 'pt': s.pts[h.i] = { x: p.x, y: p.y }; break;
+      case 'r': s.r = Math.max(1, Math.hypot(p.x - s.cx, p.y - s.cy)); break;
+      case 'rx': s.rx = Math.max(1, Math.abs(p.x - s.cx)); break;
+      case 'ry': s.ry = Math.max(1, Math.abs(p.y - s.cy)); break;
+      case 'corner':
+        s.x = Math.min(h.fix.x, p.x); s.y = Math.min(h.fix.y, p.y);
+        s.w2 = Math.max(1, Math.abs(p.x - h.fix.x)); s.h = Math.max(1, Math.abs(p.y - h.fix.y)); break;
+    }
+  }
+  // Handles stay the same size on screen however large the canvas is drawn
+  const px = () => { const m = editor.getScreenCTM(); return m && m.a ? 1 / m.a : 1; };
+  const handleMarkup = (s, u = px()) => `<g class="handles">${handles(s).map((h, n) =>
+    `<circle data-h="${n}" cx="${f(h.x)}" cy="${f(h.y)}" r="${f((h.k === 'mid' ? 8 : 12) * u)}" fill="transparent"/>` + (h.k === 'mid'
+    ? `<circle data-h="${n}" cx="${f(h.x)}" cy="${f(h.y)}" r="${f(5 * u)}" fill="${ACCENT}" fill-opacity=".35" stroke="${ACCENT}" stroke-width="${f(1.5 * u)}"><title>Drag to add a corner</title></circle>`
+    : `<circle data-h="${n}" cx="${f(h.x)}" cy="${f(h.y)}" r="${f(6 * u)}" fill="#fff" stroke="#0b6fb3" stroke-width="${f(2 * u)}"/>`)).join('')}</g>`;
+
+  // Thin a freehand stroke down to the points that matter (Ramer-Douglas-Peucker)
+  function simplify(pts, tol) {
+    if (pts.length < 3) return pts;
+    const a = pts[0], b = pts[pts.length - 1], len = dist(a, b) || 1;
+    let worst = 0, at = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const d = Math.abs((b.x - a.x) * (a.y - pts[i].y) - (a.x - pts[i].x) * (b.y - a.y)) / len;
+      if (d > worst) { worst = d; at = i; }
+    }
+    if (worst <= tol) return [a, b];
+    return simplify(pts.slice(0, at + 1), tol).slice(0, -1).concat(simplify(pts.slice(at), tol));
+  }
+
   const allShapes = () => draft ? [...state.shapes, draft] : state.shapes;
   const cuts = (shapes, color) => shapes.map(s => cut(s, color)).join('');
 
@@ -311,7 +370,8 @@
       <path d="${w}" fill="none" stroke="#3d5f8c" stroke-width="1.5"/>
       ${sel ? outline(sel, ACCENT) : ''}
       ${draft ? outline(draft, ACCENT) : ''}
-      ${hit}`;
+      ${hit}
+      ${sel && tool === 'select' ? handleMarkup(sel) : ''}`;
 
     preview.innerHTML = snowflakeMarkup(shapes, 'maskP', PAPER);
 
@@ -361,20 +421,21 @@
     const m = editor.getScreenCTM().inverse();
     return { x: e.clientX * m.a + e.clientY * m.c + m.e, y: e.clientX * m.b + e.clientY * m.d + m.f };
   }
-  function snapTargets() {
+  function snapTargets(skip) {
     const t = [{ x: 0, y: 0 }, { x: -HX(), y: -HY() }, { x: HX(), y: -HY() }, { x: 0, y: -R }];
     for (const s of state.shapes) {
+      if (s === skip) continue;
       if (isSlot(s)) t.push({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 });
       else if (s.type === 'poly') t.push(...s.pts);
       else if (s.type === 'circle' || s.type === 'ellipse') t.push({ x: s.cx, y: s.cy });
     }
     return t;
   }
-  function point(e) {
+  function point(e, skip) {
     const p = rawPoint(e);
     if (!state.snap) return p;
     let best = null, bd = 10;
-    for (const t of snapTargets()) { const d = dist(p, t); if (d < bd) { bd = d; best = t; } }
+    for (const t of snapTargets(skip)) { const d = dist(p, t); if (d < bd) { bd = d; best = t; } }
     if (best) return { x: best.x, y: best.y };
     return { x: Math.round(p.x / 12.5) * 12.5, y: Math.round(p.y / 12.5) * 12.5 };
   }
@@ -408,6 +469,33 @@
     const w = state.width;
 
     if (tool === 'select') {
+      const sel = state.shapes[selected];
+      if (sel && e.target.dataset && e.target.dataset.h !== undefined) {
+        const h = handles(sel)[+e.target.dataset.h];
+        // Double-clicking a corner removes it. Detected here because pointer
+        // capture retargets the browser's own dblclick to the canvas.
+        const now = performance.now();
+        const again = h.k === 'pt' && lastTap.i === h.i && now - lastTap.t < 400;
+        lastTap = { i: h.k === 'pt' ? h.i : -1, t: now };
+        if (again && sel.pts.length > 3) {
+          pushHistory(); sel.pts.splice(h.i, 1); lastTap.i = -1;
+          dragging = false; activeHandle = null; save(); render(); return;
+        }
+        if (h.k === 'mid') { // dragging an edge midpoint adds a corner there
+          pushHistory(); moveStarted = true;
+          sel.pts.splice(h.i + 1, 0, { x: h.x, y: h.y });
+          activeHandle = { k: 'pt', i: h.i + 1 };
+        } else {
+          moveStarted = false;
+          activeHandle = { k: h.k, i: h.i };
+          if (h.k === 'corner') {
+            const o = handles(sel)[(h.i + 2) % 4];
+            activeHandle.fix = { x: o.x, y: o.y };
+          }
+        }
+        dragging = true; render(); return;
+      }
+      activeHandle = null;
       selected = hitIndex;
       if (hitIndex >= 0) {
         moveLast = rawPoint(e); moveStarted = false; dragging = true;
@@ -446,6 +534,11 @@
   editor.addEventListener('pointermove', e => {
     if (tool === 'select') {
       if (!dragging || selected < 0) return;
+      if (activeHandle) {
+        if (!moveStarted) { pushHistory(); moveStarted = true; }
+        applyHandle(state.shapes[selected], activeHandle, point(e, state.shapes[selected]));
+        render(); return;
+      }
       const p = rawPoint(e), dx = p.x - moveLast.x, dy = p.y - moveLast.y;
       if (!moveStarted) { if (Math.hypot(dx, dy) < 2) return; pushHistory(); moveStarted = true; }
       moveShape(state.shapes[selected], dx, dy);
@@ -486,7 +579,7 @@
   function pointerEnd() {
     if (tool === 'select') {
       if (dragging && moveStarted) save();
-      dragging = false; return;
+      dragging = false; activeHandle = null; return;
     }
     if (!dragging || !draft) return;
     dragging = false;
@@ -500,7 +593,7 @@
       case 'circle': ok = d.r > 2; break;
       case 'ellipse': ok = d.rx > 1 && d.ry > 1; break;
       case 'rect': ok = d.w2 > 2 && d.h > 2; break;
-      case 'free': ok = d.pts.length > 3; break;
+      case 'free': d.pts = simplify(d.pts, 2.5); ok = d.pts.length > 2; break;
     }
     if (ok) commit(d); else { cancelDraft(); render(); }
   }
