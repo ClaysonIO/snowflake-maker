@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Snowflake Maker</title>
+<style id="pageStyle">@page { margin: 0; }</style>
 <style>
   :root {
     --bg: #0b1626;
@@ -13,8 +14,10 @@
     --text: #e6f0fb;
     --muted: #8fa9c6;
     --accent: #5fc3ff;
+    --danger: #ff7a8a;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { height: 100%; }
   body {
     margin: 0;
@@ -25,18 +28,23 @@
     flex-direction: column;
   }
   header {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
+    gap: 12px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--line);
   }
-  h1 { font-size: 18px; margin: 0 auto 0 0; font-weight: 600; letter-spacing: .02em; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
   h1 span { color: var(--accent); }
+  #docName {
+    background: none; border-color: transparent; color: var(--muted);
+    max-width: 40vw; overflow: hidden; text-overflow: ellipsis; display: block;
+  }
+  #docName:hover { color: var(--text); }
+  .spacer { flex: 1; }
   .group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .group + .group { padding-left: 12px; border-left: 1px solid var(--line); }
-  .group-label { color: var(--muted); font-size: 12px; margin-right: 4px; }
   button, select, input[type="number"], input[type="text"] {
     font: inherit;
     color: var(--text);
@@ -46,7 +54,6 @@
     padding: 6px 10px;
   }
   input[type="number"] { width: 68px; }
-  input[type="text"] { width: 130px; }
   input[type="color"] { width: 34px; height: 30px; padding: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
   button {
     cursor: pointer;
@@ -58,21 +65,30 @@
   button:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled { opacity: .4; cursor: default; }
   button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #04121f; }
-  button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+  button.danger { background: var(--danger); border-color: var(--danger); color: #2a0409; font-weight: 600; }
+  button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   kbd { font: 11px ui-monospace, Consolas, monospace; opacity: .6; }
-  .toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    align-items: center;
-    padding: 8px 16px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--line);
+  label.opt { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+  label.opt select, label.opt input { color: var(--text); }
+  input[type="range"] { width: 100px; accent-color: var(--accent); }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+  #widthVal, #penWVal { display: inline-block; width: 2ch; text-align: right; }
+
+  /* Menu */
+  .menu {
+    position: absolute; right: 16px; top: calc(100% - 4px); z-index: 20;
+    min-width: 230px; padding: 6px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+    display: flex; flex-direction: column;
   }
-  label.opt { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
-  input[type="range"] { width: 110px; accent-color: var(--accent); }
-  input[type="checkbox"] { accent-color: var(--accent); }
-  #widthVal, #penWVal { display: inline-block; width: 2ch; text-align: right; color: var(--muted); }
+  .menu button { background: none; border-color: transparent; justify-content: space-between; gap: 24px; padding: 7px 10px; }
+  .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--panel-2); border-color: transparent; outline: none; }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
+
+  /* Panes */
   main {
     flex: 1;
     min-height: 0;
@@ -82,7 +98,7 @@
     padding: 12px 16px;
   }
   .pane {
-    min-height: 0;
+    min-height: 0; min-width: 0;
     display: flex;
     flex-direction: column;
     background: var(--panel);
@@ -90,42 +106,94 @@
     border-radius: 10px;
     overflow: hidden;
   }
-  .pane h2 {
-    margin: 0;
+  .pane-head, .options {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
     padding: 8px 12px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: .08em;
-    color: var(--muted);
     border-bottom: 1px solid var(--line);
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
   }
-  .pane h2 em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
-  .pane svg { flex: 1; min-height: 0; width: 100%; display: block; }
+  .options { background: rgba(0, 0, 0, .14); min-height: 47px; }
+  .pane-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel-2); }
+  .seg button { border: 0; border-radius: 0; padding: 6px 14px; background: none; font-weight: 600; }
+  .seg button[aria-pressed="true"] { background: var(--accent); }
+  .work { flex: 1; min-height: 0; display: flex; }
+  .rail {
+    display: flex; flex-direction: column; gap: 4px; padding: 8px;
+    border-right: 1px solid var(--line); overflow-y: auto;
+  }
+  .rail button { width: 38px; height: 38px; padding: 0; justify-content: center; }
+  .rail button svg { width: 18px; height: 18px; }
+  .rail hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 2px 0; }
+  .pane svg.canvas { flex: 1; min-height: 0; min-width: 0; width: 100%; display: block; }
+  .hint { padding: 7px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; min-height: 33px; }
+  .hint b { color: var(--text); font-weight: 600; }
   #editor { touch-action: none; cursor: crosshair; user-select: none; }
   #editor.tool-select, #editor.tool-erase { cursor: default; }
-  #editor.tool-select .hit *, #editor.tool-erase .hit * { cursor: pointer; }
+  #editor.tool-select .hit *, #editor.tool-erase .hit *, #editor.tool-erase [data-d] { cursor: pointer; }
   #editor .handles * { cursor: move; }
-  #preview.tool-pen { touch-action: none; cursor: crosshair; user-select: none; }
-  #preview.tool-erase [data-d] { cursor: pointer; }
-  footer { padding: 0 16px 12px; color: var(--muted); font-size: 13px; }
-  footer b { color: var(--text); font-weight: 600; }
+  #preview.mode-draw { cursor: pointer; }
+  #customSize { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+
+  /* Dialogs */
+  dialog.dlg {
+    padding: 0; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--panel); color: var(--text);
+    width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .6);
+  }
+  dialog.dlg.wide { width: min(620px, calc(100vw - 32px)); }
+  dialog.dlg::backdrop { background: rgba(4, 10, 20, .65); backdrop-filter: blur(2px); }
+  .dlg form { display: flex; flex-direction: column; max-height: calc(100vh - 34px); }
+  .dlg h2 { margin: 0; padding: 14px 18px; font-size: 16px; font-weight: 600; border-bottom: 1px solid var(--line); }
+  .dlg .body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  .dlg .body p { margin: 0; color: var(--muted); }
+  .dlg .body p b { color: var(--text); }
+  .dlg .body ol { margin: 0; padding-left: 20px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
+  .dlg .body ol b { color: var(--text); }
+  .dlg .body input[type="text"] { width: 100%; padding: 8px 10px; }
+  .dlg .field { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 13px; }
+  .dlg .actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+  .dlg .actions .left { margin-right: auto; }
+  .choices { display: flex; flex-direction: column; gap: 6px; }
+  .choice {
+    display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2);
+  }
+  .choice:has(input:checked) { border-color: var(--accent); }
+  .choice input { margin-top: 3px; }
+  .choice span { display: block; }
+  .choice small { display: block; color: var(--muted); font-size: 12.5px; }
+  .designs { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+  .design { position: relative; }
+  .design .open {
+    width: 100%; flex-direction: column; gap: 8px; padding: 12px 8px 8px; white-space: normal;
+  }
+  .design img { width: 84px; height: 84px; display: block; }
+  .design .open span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .design .open small { color: var(--muted); font-size: 12px; }
+  .design .trash { position: absolute; top: 4px; right: 4px; padding: 4px; background: none; border-color: transparent; color: var(--muted); }
+  .design .trash:hover { color: var(--danger); border-color: var(--danger); }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 50;
+    padding: 9px 16px; border-radius: 8px; background: var(--text); color: #04121f; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
   #print-area { display: none; }
   @media (max-width: 800px) {
     body { height: auto; }
     main { grid-template-columns: 1fr; }
-    .pane svg { aspect-ratio: 1; flex: none; }
+    .pane svg.canvas { aspect-ratio: 1; flex: none; }
+    .work svg.canvas { flex: 1; }
   }
-  @page { margin: 10mm; }
   @media print {
-    body { background: #fff; display: block; height: auto; }
+    html, body { height: auto; background: #fff; }
+    body { display: block; }
     body > *:not(#print-area) { display: none !important; }
-    #print-area { display: block; }
-    #print-area svg { display: block; margin: 0 auto; }
-    #print-area svg.fit { width: 100%; height: auto; max-height: 260mm; }
+    #print-area { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; overflow: hidden; }
+    #print-area svg { display: block; max-width: 100%; max-height: 100%; }
+    #print-area svg.page { width: 100%; height: 100%; }
   }
 </style>
 </head>
@@ -133,98 +201,103 @@
 
 <header>
   <h1><span>&#10052;</span> Snowflake Maker</h1>
-  <div class="group">
-    <span class="group-label">Design</span>
-    <input type="text" id="name" placeholder="Untitled" maxlength="60" title="Name of this design">
-    <button id="saveLib" title="Save this design in this browser (Ctrl+S)">Save</button>
-    <select id="library" title="Designs saved in this browser"><option value="">Open saved…</option></select>
-    <button id="delLib" title="Delete the saved design chosen in the list">Delete</button>
-    <button id="saveFile" title="Download this design as a file you can keep, share or open later">Save to file</button>
-    <button id="openFile" title="Open a design file saved earlier">Open file</button>
-    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  <button id="docName" title="Name of this design. Click to save it under a new name"></button>
+  <div class="spacer"></div>
+  <button id="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="menu">
+    <svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>Menu</button>
+  <div class="menu" id="menu" role="menu" hidden>
+    <button role="menuitem" data-act="new">New</button>
+    <button role="menuitem" data-act="open">Open… <kbd>Ctrl+O</kbd></button>
+    <button role="menuitem" data-act="save">Save <kbd>Ctrl+S</kbd></button>
+    <button role="menuitem" data-act="saveAs">Save as… <kbd>Ctrl+Shift+S</kbd></button>
+    <button role="menuitem" data-act="delete">Delete…</button>
+    <hr>
+    <button role="menuitem" data-act="import">Open from file…</button>
+    <button role="menuitem" data-act="export">Export… <kbd>Ctrl+E</kbd></button>
+    <button role="menuitem" data-act="print">Print… <kbd>Ctrl+P</kbd></button>
+    <hr>
+    <button role="menuitem" data-act="help">How it works</button>
   </div>
-  <div class="group">
-    <span class="group-label">Cutting template</span>
-    <button id="printSeg" title="Print the folded segment at true size, with the parts to cut away shaded">Print</button>
-    <button id="svgSeg">Export SVG</button>
-  </div>
-  <div class="group">
-    <span class="group-label">Fold-and-cut sheet</span>
-    <button id="printSheet" title="Print the whole sheet with the cut areas shaded, the fold lines and your drawings. Fold it on the dashed lines and cut">Print</button>
-    <button id="svgSheet">Export SVG</button>
-  </div>
-  <div class="group">
-    <span class="group-label">Finished snowflake</span>
-    <button id="printFull">Print</button>
-    <button id="svgFull">Export SVG</button>
-  </div>
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
 </header>
-
-<div class="toolbar">
-  <div class="group" id="tools">
-    <button data-tool="select" title="Select and move (V)"><svg viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.5L6.5 13z"/></svg>Select <kbd>V</kbd></button>
-    <button data-tool="poly" title="Straight-sided cut-out (P). Click each corner, double-click or Enter to finish"><svg viewBox="0 0 16 16"><path d="M2 13l3-9 8 1 1 6z"/></svg>Polygon <kbd>P</kbd></button>
-    <button data-tool="free" title="Freehand cut-out (F). Drag around the area to remove"><svg viewBox="0 0 16 16"><path d="M3 10c-1-5 4-8 7-6s5 6 1 8-7 1-8-2z"/></svg>Freehand <kbd>F</kbd></button>
-    <button data-tool="circle" title="Circle cut-out (C). Drag from the centre outward"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></svg>Circle <kbd>C</kbd></button>
-    <button data-tool="ellipse" title="Ellipse cut-out (E). Drag corner to corner"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="6.5" ry="4"/></svg>Ellipse <kbd>E</kbd></button>
-    <button data-tool="rect" title="Rectangle cut-out (R). Drag corner to corner"><svg viewBox="0 0 16 16"><rect x="2.5" y="4" width="11" height="8"/></svg>Rectangle <kbd>R</kbd></button>
-    <button data-tool="line" title="Straight slot (L). Hold Shift for 15° angles"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11"/></svg>Line <kbd>L</kbd></button>
-    <button data-tool="curve" title="Curved slot (B). Drag from start to end, then click to set the bend"><svg viewBox="0 0 16 16"><path d="M2 13C3 4 11 3 14 3"/></svg>Curve <kbd>B</kbd></button>
-    <button data-tool="pen" title="Pen (D). Draw on the unfolded snowflake. Drawings are printed, not cut"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7zM9 4.5L11.5 7"/></svg>Pen <kbd>D</kbd></button>
-    <button data-tool="erase" title="Erase (X). Click a cut or a drawn line to delete it"><svg viewBox="0 0 16 16"><path d="M6 13l-3.5-3.5 7-7 4 4L7 13zM6 13h8"/></svg>Erase <kbd>X</kbd></button>
-  </div>
-  <div class="group">
-    <label class="opt" title="Width of the slot cut by the Line and Curve tools. Also changes the selected line or curve">Slot width
-      <input type="range" id="width" min="2" max="60" step="1"><span id="widthVal"></span></label>
-  </div>
-  <div class="group">
-    <label class="opt" title="Pen colour">Pen <input type="color" id="penColor"></label>
-    <label class="opt" title="Pen thickness"><input type="range" id="penW" min="1" max="30" step="1"><span id="penWVal"></span></label>
-    <select id="penSym" title="Where each pen stroke appears">
-      <option value="one">Only where I draw</option>
-      <option value="pair">Mirrored across the nearest fold</option>
-      <option value="all">Mirrored onto every segment</option>
-    </select>
-  </div>
-  <div class="group">
-    <label class="opt" title="How the paper is folded before cutting">Fold
-      <select id="fold">
-        <option value="60">60° wedge (6 layers)</option>
-        <option value="30">30° wedge (12 layers)</option>
-      </select></label>
-    <label class="opt" title="Width of the finished snowflake. The template prints at this size">Snowflake width
-      <input type="number" id="size" min="1" step="0.5">
-      <select id="unit"><option value="in">in</option><option value="mm">mm</option></select></label>
-    <label class="opt" title="Snap points to the grid and to existing corners"><input type="checkbox" id="snap"> Snap</label>
-  </div>
-  <div class="group">
-    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
-    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
-    <button id="del" title="Delete selected cut (Delete)">Delete</button>
-    <button id="clear" title="Remove all cuts and drawings">Clear</button>
-  </div>
-</div>
 
 <main>
   <section class="pane">
-    <h2>Folded paper: draw what to cut away <em id="hint"></em></h2>
-    <svg id="editor" viewBox="-290 -550 580 590" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="pane-head">
+      <div class="seg" id="modes">
+        <button data-mode="cut" title="Cut: draw the shapes to cut out of the folded paper"><svg viewBox="0 0 16 16"><circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M5.7 5.7L14 12M5.7 10.3L14 4"/></svg>Cut</button>
+        <button data-mode="draw" title="Draw: decorate the snowflake with pen lines that are printed, not cut"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7zM9 4.5L11.5 7"/></svg>Draw</button>
+      </div>
+      <span class="pane-title" id="workTitle"></span>
+      <div class="spacer"></div>
+      <div class="group">
+        <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M6 3.5L2.5 7 6 10.5M3 7h6.5a4 4 0 0 1 0 8H7" transform="translate(0 -1.5)"/></svg></button>
+        <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 16 16"><path d="M10 3.5L13.5 7 10 10.5M13 7H6.5a4 4 0 0 0 0 8H9" transform="translate(0 -1.5)"/></svg></button>
+        <button id="del" title="Delete the selected cut (Delete)">Delete</button>
+        <button id="clear"></button>
+      </div>
+    </div>
+
+    <div class="options" id="cutOpts">
+      <label class="opt" title="How the paper is folded before cutting">Fold
+        <select id="fold">
+          <option value="60">60° wedge (6 layers)</option>
+          <option value="30">30° wedge (12 layers)</option>
+        </select></label>
+      <label class="opt" title="Width of the slot cut by the Line and Curve tools. Also changes the selected line or curve">Slot width
+        <input type="range" id="width" min="2" max="60" step="1"><span id="widthVal"></span></label>
+      <label class="opt" title="Snap points to the grid and to existing corners"><input type="checkbox" id="snap"> Snap</label>
+    </div>
+    <div class="options" id="drawOpts" hidden>
+      <label class="opt" title="How many wedges the snowflake is divided into for drawing. This is separate from the fold used for cutting">Wedges
+        <select id="drawN"></select></label>
+      <label class="opt" title="Which wedge your strokes go on. You can also click a wedge on the unfolded snowflake">Draw on
+        <select id="drawWedge"></select></label>
+      <label class="opt" id="mirrorOpt" title="Flip the drawing on every other wedge, like a kaleidoscope"><input type="checkbox" id="drawMirror"> Mirror alternate wedges</label>
+      <label class="opt" title="Pen colour">Colour <input type="color" id="penColor"></label>
+      <label class="opt" title="Pen thickness">Thickness
+        <input type="range" id="penW" min="1" max="30" step="1"><span id="penWVal"></span></label>
+    </div>
+
+    <div class="work">
+      <div class="rail" id="tools">
+        <button data-m="cut" data-tool="select" data-name="Select" data-key="V"><svg viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.5L6.5 13z"/></svg></button>
+        <hr data-m="cut">
+        <button data-m="cut" data-tool="poly" data-name="Polygon" data-key="P"><svg viewBox="0 0 16 16"><path d="M2 13l3-9 8 1 1 6z"/></svg></button>
+        <button data-m="cut" data-tool="free" data-name="Freehand" data-key="F"><svg viewBox="0 0 16 16"><path d="M3 10c-1-5 4-8 7-6s5 6 1 8-7 1-8-2z"/></svg></button>
+        <button data-m="cut" data-tool="circle" data-name="Circle" data-key="C"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></svg></button>
+        <button data-m="cut" data-tool="ellipse" data-name="Ellipse" data-key="E"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="6.5" ry="4"/></svg></button>
+        <button data-m="cut" data-tool="rect" data-name="Rectangle" data-key="R"><svg viewBox="0 0 16 16"><rect x="2.5" y="4" width="11" height="8"/></svg></button>
+        <button data-m="cut" data-tool="line" data-name="Line slot" data-key="L"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11"/></svg></button>
+        <button data-m="cut" data-tool="curve" data-name="Curved slot" data-key="B"><svg viewBox="0 0 16 16"><path d="M2 13C3 4 11 3 14 3"/></svg></button>
+        <button data-m="draw" data-tool="pen" data-name="Pen" data-key="D"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7zM9 4.5L11.5 7"/></svg></button>
+        <button data-m="draw" data-tool="stroke" data-name="Straight line" data-key="S"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11"/></svg></button>
+        <hr>
+        <button data-tool="erase" data-name="Erase" data-key="X"><svg viewBox="0 0 16 16"><path d="M6 13l-3.5-3.5 7-7 4 4L7 13zM6 13h8"/></svg></button>
+      </div>
+      <svg class="canvas" id="editor" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="hint" id="hint"></div>
   </section>
+
   <section class="pane">
-    <h2>Unfolded snowflake <em>Pen tool draws here</em></h2>
-    <svg id="preview" viewBox="-520 -520 1040 1040" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="pane-head">
+      <span class="pane-title">Unfolded snowflake</span>
+      <div class="spacer"></div>
+      <label class="opt" title="The sheet the snowflake is cut from. The snowflake is as wide as the short side">Paper
+        <select id="paper"></select></label>
+      <span id="customSize" hidden>
+        <input type="number" id="customW" min="0.5" step="0.5" title="Paper width"> ×
+        <input type="number" id="customH" min="0.5" step="0.5" title="Paper height">
+        <select id="unit" title="Units"><option value="in">in</option><option value="mm">mm</option></select>
+      </span>
+    </div>
+    <svg class="canvas" id="preview" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="hint" id="paperInfo"></div>
   </section>
 </main>
 
-<footer>
-  <b>How to use:</b> fold a sheet in half, then into thirds around the middle of the fold to get a 60° wedge
-  (fold that in half once more for the 30° wedge). Print the cutting template, cut the wedge out, hold it on the
-  folded paper with the tip at the centre, and cut away the shaded areas through all layers. Anything a cut
-  separates from the middle falls away, so the outermost cut shapes the edge of the snowflake.
-  To decorate it, draw with the <b>Pen</b> on the unfolded snowflake and print the <b>fold-and-cut sheet</b>:
-  the whole page with the cuts shaded and your drawing on top, ready to fold on the dashed lines and cut.
-</footer>
-
+<div id="toast" role="status"></div>
 <div id="print-area"></div>
 
 <script>
@@ -232,20 +305,35 @@
   'use strict';
 
   // The folded paper is a wedge with its tip (the centre of the sheet) at the
-  // origin, pointing up. Everything drawn is paper to be cut away.
+  // origin, pointing up. Everything drawn on it in Cut mode is paper to be cut away.
   const R = 500;
   const STORE = 'snowflake-maker-v2';
+  const LIB = 'snowflake-maker-designs';
   const PAPER = '#eef5fd', HOLE = '#12233a', ACCENT = '#5fc3ff';
 
   const $ = id => document.getElementById(id);
   const editor = $('editor'), preview = $('preview');
   const f = n => +n.toFixed(2);
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mod = (a, n) => ((a % n) + n) % n;
 
-  const LIB = 'snowflake-maker-designs';
+  const PAPERS = {
+    letter: { name: 'Letter', w: 8.5, h: 11, unit: 'in' },
+    legal: { name: 'Legal', w: 8.5, h: 14, unit: 'in' },
+    tabloid: { name: 'Tabloid', w: 11, h: 17, unit: 'in' },
+    a5: { name: 'A5', w: 148, h: 210, unit: 'mm' },
+    a4: { name: 'A4', w: 210, h: 297, unit: 'mm' },
+    a3: { name: 'A3', w: 297, h: 420, unit: 'mm' },
+    origami: { name: 'Origami square', w: 150, h: 150, unit: 'mm' },
+  };
+  const WEDGE_COUNTS = [1, 2, 3, 4, 6, 8, 12];
+
   const state = {
-    shapes: [], drawings: [], name: '', fold: 60, size: 8.5, unit: 'in', snap: false, width: 14,
-    penColor: '#d6336c', penW: 6, penSym: 'all',
+    shapes: [], drawings: [], name: '', fold: 60,
+    paper: 'letter', customW: 8.5, customH: 11, unit: 'in',
+    snap: false, width: 14,
+    penColor: '#d6336c', penW: 6, drawN: 6, drawWedge: 'all', drawMirror: true,
+    mode: 'cut',
   };
 
   // Everything read back from storage or a file goes through here, so only
@@ -266,20 +354,43 @@
     return o;
   }
   const cleanColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#d6336c';
-  const cleanSym = v => ['one', 'pair', 'all'].includes(v) ? v : 'one';
-  function cleanStroke(d) {
-    if (!d || !Array.isArray(d.pts) || !d.pts.length) return null;
-    return {
-      pts: d.pts.map(cleanPt), color: cleanColor(d.color),
-      w: Math.min(60, Math.max(1, num(d.w) || 4)), sym: cleanSym(d.sym), axis: num(d.axis),
-    };
+  const cleanN = n => WEDGE_COUNTS.includes(+n) || +n === 24 ? +n : 6;
+  // A pen stroke is kept in the coordinates of the unfolded snowflake, where
+  // it was drawn. With "all" it is repeated on each of its n wedges, optionally
+  // flipped on every other one about the middle of the wedge it was drawn on
+  // (axis, in degrees clockwise from straight up).
+  function cleanStroke(d, fold) {
+    if (!d || !Array.isArray(d.pts) || !d.pts.length) return [];
+    const base = { pts: d.pts.map(cleanPt), color: cleanColor(d.color), w: Math.min(60, Math.max(1, num(d.w) || 4)) };
+    if ('sym' in d) { // strokes from before drawing wedges existed
+      if (d.sym === 'all') return [{ ...base, n: 360 / fold, all: true, mirror: true, axis: 0 }];
+      const one = { ...base, n: 1, all: false, mirror: false, axis: 0 };
+      if (d.sym !== 'pair') return [one];
+      const a = 2 * num(d.axis) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      return [one, { ...one, pts: one.pts.map(p => ({ x: f(p.x * c + p.y * s), y: f(p.x * s - p.y * c) })) }];
+    }
+    return [{ ...base, n: cleanN(d.n), all: !!d.all, mirror: !!d.mirror, axis: num(d.axis) }];
   }
+  const validSize = v => num(v) >= 0.5 && num(v) <= 5000;
   function applyDesign(d) {
-    state.shapes = (Array.isArray(d.shapes) ? d.shapes : []).map(cleanShape).filter(Boolean);
-    state.drawings = (Array.isArray(d.drawings) ? d.drawings : []).map(cleanStroke).filter(Boolean);
     if (+d.fold === 30 || +d.fold === 60) state.fold = +d.fold;
-    if (num(d.size) > 0) state.size = num(d.size);
+    state.shapes = (Array.isArray(d.shapes) ? d.shapes : []).map(cleanShape).filter(Boolean);
+    state.drawings = (Array.isArray(d.drawings) ? d.drawings : []).flatMap(s => cleanStroke(s, state.fold));
     if (d.unit === 'in' || d.unit === 'mm') state.unit = d.unit;
+    if (PAPERS[d.paper] || d.paper === 'custom') {
+      state.paper = d.paper;
+      if (validSize(d.customW)) state.customW = num(d.customW);
+      if (validSize(d.customH)) state.customH = num(d.customH);
+    } else if (validSize(d.size)) {
+      // Older designs stored the width of the snowflake rather than a paper size
+      const mm = num(d.size) * (state.unit === 'in' ? 25.4 : 1);
+      const match = Object.keys(PAPERS).find(k => Math.abs(PAPERS[k].w * (PAPERS[k].unit === 'in' ? 25.4 : 1) - mm) < 0.6);
+      state.paper = match || 'custom';
+      if (!match) state.customW = state.customH = num(d.size);
+    }
+    if (d.drawN) state.drawN = cleanN(d.drawN);
+    if ('drawMirror' in d) state.drawMirror = !!d.drawMirror;
+    state.drawWedge = 'all';
     state.name = typeof d.name === 'string' ? d.name.slice(0, 60) : '';
   }
   try {
@@ -290,17 +401,64 @@
       if (num(saved.width) >= 2) state.width = Math.min(60, num(saved.width));
       if (saved.penColor) state.penColor = cleanColor(saved.penColor);
       if (num(saved.penW) >= 1) state.penW = Math.min(30, num(saved.penW));
-      if (saved.penSym) state.penSym = cleanSym(saved.penSym);
+      if (Number.isInteger(saved.drawWedge) && saved.drawWedge >= 0 && saved.drawWedge < state.drawN) state.drawWedge = saved.drawWedge;
+      if (saved.mode === 'draw') state.mode = 'draw';
     }
   } catch {}
 
   const half = () => state.fold * Math.PI / 360;
   const HX = () => R * Math.sin(half());
   const HY = () => R * Math.cos(half());
-  const wedge = () => `M0,0L${f(-HX())},${f(-HY())}A${R},${R} 0 0 1 ${f(HX())},${f(-HY())}Z`;
-  const sizeMM = () => state.unit === 'in' ? state.size * 25.4 : state.size;
+  // A slice of the sheet, tip at the centre, pointing up, deg degrees wide
+  function sector(deg) {
+    if (deg >= 360) return `M0,${-R}A${R},${R} 0 1 1 0,${R}A${R},${R} 0 1 1 0,${-R}Z`;
+    const h = deg * Math.PI / 360, x = f(R * Math.sin(h)), y = f(-R * Math.cos(h));
+    return `M0,0L${-x},${y}A${R},${R} 0 ${deg > 180 ? 1 : 0} 1 ${x},${y}Z`;
+  }
+  const wedge = () => sector(state.fold);
+  function sectorBox(deg) {
+    const h = deg * Math.PI / 360, m = 40;
+    const xm = deg >= 180 ? R : R * Math.sin(h);
+    const yb = deg <= 180 ? 0 : deg >= 360 ? R : -R * Math.cos(h);
+    return `${f(-xm - m)} ${-R - m} ${f(2 * xm + 2 * m)} ${f(R + yb + 2 * m)}`;
+  }
 
-  let tool = 'poly';
+  // ---- Paper
+  const fmt = n => String(+n.toFixed(2));
+  function paperSize() { // in its own units
+    if (state.paper === 'custom') return { name: 'Custom', w: state.customW, h: state.customH, unit: state.unit };
+    return PAPERS[state.paper];
+  }
+  function paperMM() {
+    const p = paperSize(), k = p.unit === 'in' ? 25.4 : 1;
+    return { w: p.w * k, h: p.h * k };
+  }
+  // The snowflake is as wide as the short side of the sheet
+  const sizeMM = () => Math.min(paperMM().w, paperMM().h);
+  function pageUnits() { // the sheet in drawing units, centred on the snowflake
+    const p = paperMM(), s = 2 * R / Math.min(p.w, p.h);
+    return { w: p.w * s, h: p.h * s };
+  }
+
+  // ---- Drawing wedges
+  const drawA = () => 360 / state.drawN;
+  // Middle of drawing wedge j, in degrees clockwise from straight up. Where the
+  // drawing wedges are whole multiples of the fold they start on a fold line.
+  function wedgeAxis(j) {
+    const A = drawA();
+    const first = state.drawN > 1 && A % state.fold === 0 ? (A - state.fold) / 2 : 0;
+    return first + j * A;
+  }
+  const homeWedge = () => state.drawWedge === 'all' ? 0 : state.drawWedge;
+  const drawAll = () => state.drawWedge === 'all' && state.drawN > 1;
+  function rot(p, deg) {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+  }
+
+  let mode = state.mode;
+  const lastTool = { cut: 'poly', draw: 'pen' };
+  let tool = lastTool[mode];
   let draft = null;        // shape being drawn
   let anchor = null;       // pointer-down point of the current drag
   let dragging = false;
@@ -309,7 +467,8 @@
   let moveLast = null, moveStarted = false;
   let lastTap = { i: -1, t: 0 };
   let activeHandle = null; // handle of the selected shape being dragged
-  let penDraft = null;     // pen stroke being drawn on the unfolded snowflake
+  let penDraft = null;     // pen stroke being drawn
+  let hitStrokes = false;  // give pen strokes a generous click target (for erasing)
   const undoStack = [], redoStack = [];
 
   const HINTS = {
@@ -321,8 +480,9 @@
     rect: 'Drag corner to corner',
     line: 'Drag to cut a slot. Shift = 15° steps',
     curve: 'Drag start to end, then click to set the bend',
-    pen: 'Draw on the unfolded snowflake on the right',
-    erase: 'Click a cut or a drawn line to delete it',
+    pen: 'Drag to draw. Drawings are printed, not cut',
+    stroke: 'Drag to draw a straight line. Shift = 15° steps',
+    erase: { cut: 'Click a cut to delete it', draw: 'Click a drawn line, here or on the unfolded snowflake, to delete it' },
   };
 
   // ---- Shape -> SVG markup
@@ -541,27 +701,27 @@
     const l = pts[pts.length - 1];
     return d + `L${P(l.x, l.y)}`;
   }
-  // The same turns and flips that unfolding applies to the wedge
-  const copyTransform = k => `rotate(${k * state.fold})${k % 2 ? ' scale(-1,1)' : ''}`;
   function strokeMarkup(d, i) {
     const dd = openPath(d.pts);
     let p = `<path d="${dd}"/>`;
     // A wider invisible copy makes thin lines easy to click when erasing
-    if (tool === 'erase') p += `<path d="${dd}" stroke="transparent" stroke-width="${Math.max(d.w, 18)}" pointer-events="stroke"/>`;
+    if (hitStrokes && i >= 0) p += `<path d="${dd}" stroke="transparent" stroke-width="${Math.max(d.w, 18)}" pointer-events="stroke"/>`;
     let body = p;
-    if (d.sym === 'pair') body += `<g transform="rotate(${f(d.axis)}) scale(1,-1) rotate(${f(-d.axis)})">${p}</g>`;
-    else if (d.sym === 'all') {
+    if (d.all && d.n > 1) {
+      const flip = ` rotate(${f(d.axis)}) scale(-1,1) rotate(${f(-d.axis)})`;
       body = '';
-      for (let k = 0; k < 360 / state.fold; k++) body += `<g transform="${copyTransform(k)}">${p}</g>`;
+      for (let k = 0; k < d.n; k++)
+        body += `<g transform="rotate(${f(k * 360 / d.n)})${d.mirror && k % 2 ? flip : ''}">${p}</g>`;
     }
-    return `<g data-d="${i}" fill="none" stroke="${d.color}" stroke-width="${f(d.w)}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+    return `<g${i >= 0 ? ` data-d="${i}"` : ''} fill="none" stroke="${d.color}" stroke-width="${f(d.w)}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
   }
-  const allDrawings = () => penDraft ? [...state.drawings, penDraft] : state.drawings;
 
   // Unfolded snowflake: the wedge repeated around the centre, every other copy
   // mirrored (that is what unfolding does). A mask punches out the cuts, and a
   // second mask of the whole snowflake keeps the drawings on the paper.
-  function snowflakeMarkup(shapes, maskId, paper, drawings = []) {
+  // "live" leaves an empty group for the stroke being drawn.
+  const copyTransform = k => `rotate(${k * state.fold})${k % 2 ? ' scale(-1,1)' : ''}`;
+  function snowflakeMarkup(shapes, maskId, paper, drawings = [], live = false) {
     const w = wedge(), n = 360 / state.fold;
     const box = `maskUnits="userSpaceOnUse" x="${-R - 5}" y="${-R - 5}" width="${2 * R + 10}" height="${2 * R + 10}"`;
     const copies = fill => {
@@ -570,22 +730,21 @@
         `<path d="${w}" fill="${fill}" stroke="${fill}" stroke-width="2" mask="url(#${maskId})"/></g>`;
       return o;
     };
+    const inked = live || drawings.length;
     return `<defs><mask id="${maskId}" ${box}><path d="${w}" fill="#fff" stroke="#fff" stroke-width="2"/>` +
       `${cuts(shapes, '#000')}${trimMarkup(shapes, '#000')}</mask>` +
-      (drawings.length ? `<mask id="${maskId}-all" ${box}>${copies('#fff')}</mask>` : '') + '</defs>' +
+      (inked ? `<mask id="${maskId}-all" ${box}>${copies('#fff')}</mask>` : '') + '</defs>' +
       copies(paper) +
-      (drawings.length ? `<g mask="url(#${maskId}-all)">${drawings.map(strokeMarkup).join('')}</g>` : '');
+      (inked ? `<g mask="url(#${maskId}-all)">${drawings.map(strokeMarkup).join('')}` +
+        (live ? `<g id="${maskId}-draft">${penDraft ? strokeMarkup(penDraft, -1) : ''}</g>` : '') + '</g>' : '');
   }
 
   // ---- Rendering
-  function render() {
-    const shapes = allShapes(), w = wedge();
-    const sel = state.shapes[selected];
+  function cutMarkup(shapes) {
+    const w = wedge(), sel = state.shapes[selected];
     const hit = (tool === 'select' || tool === 'erase')
       ? `<g class="hit">${state.shapes.map(hitEl).join('')}</g>` : '';
-
-    editor.innerHTML =
-      `<defs><clipPath id="clipE"><path d="${w}"/></clipPath>
+    return `<defs><clipPath id="clipE"><path d="${w}"/></clipPath>
         <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25,0H0V25" fill="none" stroke="#c3d3e6" stroke-width=".7"/></pattern>
       </defs>
       <g opacity=".3">${cuts(shapes, '#6f8fb8')}</g>
@@ -598,15 +757,68 @@
       ${draft ? outline(draft, ACCENT) : ''}
       ${hit}
       ${sel && tool === 'select' ? handleMarkup(sel) : ''}`;
+  }
+  const foldLines = () => {
+    let o = '';
+    for (let k = 0; k < 360 / state.fold; k++)
+      o += `<line x1="0" y1="0" x2="0" y2="${-R}" transform="rotate(${state.fold / 2 + k * state.fold})"/>`;
+    return o;
+  };
+  // Draw mode: the chosen drawing wedge of the unfolded snowflake, turned to point up
+  function drawMarkup(shapes) {
+    const sec = sector(drawA());
+    return `<defs><clipPath id="clipD"><path d="${sec}"/></clipPath></defs>
+      <path d="${sec}" fill="#0e1b2e"/>
+      <g clip-path="url(#clipD)"><g transform="rotate(${f(-wedgeAxis(homeWedge()))})">
+        ${snowflakeMarkup(shapes, 'maskD', PAPER, state.drawings, true)}
+        <g stroke="#9fb4cf" stroke-width="1" stroke-dasharray="6 6" pointer-events="none">${foldLines()}</g>
+      </g></g>
+      <path d="${sec}" fill="none" stroke="#3d5f8c" stroke-width="1.5"/>`;
+  }
+  // Over the unfolded snowflake: the sheet of paper, and in Draw mode the wedges
+  function pageMarkup() {
+    const pg = pageUnits();
+    return `<rect x="${f(-pg.w / 2)}" y="${f(-pg.h / 2)}" width="${f(pg.w)}" height="${f(pg.h)}" fill="#fff" fill-opacity=".05"/>`;
+  }
+  function overlayMarkup() {
+    const pg = pageUnits(), n = state.drawN, A = drawA();
+    let o = `<g pointer-events="none" fill="none"><rect x="${f(-pg.w / 2)}" y="${f(-pg.h / 2)}" width="${f(pg.w)}" height="${f(pg.h)}" ` +
+      `stroke="#8fa9c6" stroke-width="2" stroke-dasharray="10 7"/>`;
+    if (mode === 'draw') {
+      const all = state.drawWedge === 'all';
+      if (n > 1) {
+        o += `<g stroke="${all ? ACCENT : '#6f8fb8'}" stroke-width="${all ? 2 : 1.2}" stroke-opacity="${all ? .8 : .7}">`;
+        for (let j = 0; j < n; j++) o += `<line x1="0" y1="0" x2="0" y2="${-R}" transform="rotate(${f(wedgeAxis(j) - A / 2)})"/>`;
+        o += '</g>';
+      }
+      o += all ? `<circle r="${R}" stroke="${ACCENT}" stroke-width="2" stroke-opacity=".8"/>`
+        : `<path d="${sector(A)}" transform="rotate(${f(wedgeAxis(homeWedge()))})" fill="${ACCENT}" fill-opacity=".12" stroke="${ACCENT}" stroke-width="3" stroke-linejoin="round"/>`;
+    }
+    return o + '</g>';
+  }
 
-    preview.innerHTML = snowflakeMarkup(shapes, 'maskP', PAPER, allDrawings());
+  function render() {
+    const shapes = allShapes(), pg = pageUnits();
+    hitStrokes = mode === 'draw' && tool === 'erase';
+    editor.setAttribute('viewBox', sectorBox(mode === 'cut' ? state.fold : drawA()));
+    editor.innerHTML = mode === 'cut' ? cutMarkup(shapes) : drawMarkup(shapes);
+    preview.setAttribute('viewBox', `${f(-pg.w / 2 - 30)} ${f(-pg.h / 2 - 30)} ${f(pg.w + 60)} ${f(pg.h + 60)}`);
+    preview.innerHTML = pageMarkup() + snowflakeMarkup(shapes, 'maskP', PAPER, state.drawings, true) + overlayMarkup();
+    hitStrokes = false;
 
     $('undo').disabled = !undoStack.length;
     $('redo').disabled = !redoStack.length;
-    $('del').disabled = selected < 0;
+    $('del').disabled = mode !== 'cut' || selected < 0;
+    $('clear').disabled = !(mode === 'cut' ? state.shapes : state.drawings).length;
+  }
+  // While a pen stroke is in progress only the stroke itself is redrawn
+  function renderPenDraft() {
+    const m = penDraft ? strokeMarkup(penDraft, -1) : '';
+    for (const id of ['maskD-draft', 'maskP-draft']) { const g = $(id); if (g) g.innerHTML = m; }
   }
 
   function save() {
+    state.mode = mode;
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
   }
 
@@ -642,6 +854,12 @@
     pushHistory();
     state.shapes.splice(i, 1);
     selected = -1; save(); render();
+  }
+  function removeStroke(el) {
+    const g = el.closest && el.closest('[data-d]');
+    if (!g) return false;
+    pushHistory(); state.drawings.splice(+g.dataset.d, 1); save(); render();
+    return true;
   }
 
   // ---- Pointer helpers
@@ -688,12 +906,48 @@
     if (draft.pts.length >= 3) commit(draft); else { cancelDraft(); render(); }
   }
 
+  // ---- Draw mode: pen strokes on the drawing wedge
+  // The wedge is shown pointing up, so points are turned back to where the
+  // wedge really sits on the snowflake.
+  const toSheet = p => { const q = rot(p, wedgeAxis(homeWedge())); return { x: f(q.x), y: f(q.y) }; };
+  function penDown(e) {
+    if (tool === 'erase') { removeStroke(e.target); return; }
+    const p = rawPoint(e);
+    anchor = p;
+    penDraft = {
+      pts: [toSheet(p)], color: state.penColor, w: state.penW,
+      n: state.drawN, all: drawAll(), mirror: drawAll() && state.drawMirror, axis: wedgeAxis(homeWedge()),
+    };
+    renderPenDraft();
+  }
+  function penMove(e) {
+    if (!penDraft) return;
+    if (tool === 'stroke') penDraft.pts[1] = toSheet(constrain(anchor, rawPoint(e), e));
+    else {
+      const p = toSheet(rawPoint(e));
+      if (dist(p, penDraft.pts[penDraft.pts.length - 1]) <= 2) return;
+      penDraft.pts.push(p);
+    }
+    renderPenDraft();
+  }
+  function penEnd() {
+    if (!penDraft) return;
+    const d = penDraft;
+    penDraft = null;
+    if (tool === 'stroke' && (d.pts.length < 2 || dist(d.pts[0], d.pts[1]) < 2)) { render(); return; }
+    d.pts = simplify(d.pts, 1.2);
+    pushHistory();
+    state.drawings.push(d);
+    save(); render();
+  }
+
   // ---- Pointer events
   editor.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     e.preventDefault();
     const hitIndex = e.target.dataset && e.target.dataset.i !== undefined ? +e.target.dataset.i : -1;
     editor.setPointerCapture(e.pointerId);
+    if (mode === 'draw') { penDown(e); return; }
     const w = state.width;
 
     if (tool === 'select') {
@@ -760,6 +1014,7 @@
   });
 
   editor.addEventListener('pointermove', e => {
+    if (mode === 'draw') { penMove(e); return; }
     if (tool === 'select') {
       if (!dragging || selected < 0) return;
       if (activeHandle) {
@@ -805,6 +1060,7 @@
   });
 
   function pointerEnd() {
+    if (mode === 'draw') { penEnd(); return; }
     if (tool === 'select') {
       if (dragging && moveStarted) save();
       dragging = false; activeHandle = null; return;
@@ -829,84 +1085,102 @@
   editor.addEventListener('pointercancel', pointerEnd);
   editor.addEventListener('dblclick', e => { e.preventDefault(); finishPoly(); });
 
-  // ---- Pen: drawing on the unfolded snowflake
+  // On the unfolded snowflake, Draw mode picks the wedge to draw on (or erases a stroke)
   preview.addEventListener('pointerdown', e => {
-    if (e.button !== 0) return;
-    if (tool === 'erase') {
-      const g = e.target.closest('[data-d]');
-      if (g) { pushHistory(); state.drawings.splice(+g.dataset.d, 1); save(); render(); }
-      return;
-    }
-    if (tool !== 'pen') return;
-    e.preventDefault();
-    preview.setPointerCapture(e.pointerId);
+    if (e.button !== 0 || mode !== 'draw') return;
+    if (tool === 'erase' && removeStroke(e.target)) return;
     const p = rawPoint(e, preview);
-    // "Mirrored pair" reflects across whichever fold line is nearest to where the stroke starts
-    const a = Math.atan2(p.y, p.x) * 180 / Math.PI;
-    const axis = -90 + state.fold / 2 + Math.round((a + 90 - state.fold / 2) / state.fold) * state.fold;
-    penDraft = { pts: [p], color: state.penColor, w: state.penW, sym: state.penSym, axis };
-    render();
+    if (state.drawN < 2 || Math.hypot(p.x, p.y) > R + 10) return;
+    const A = drawA(), ang = Math.atan2(p.x, -p.y) * 180 / Math.PI;
+    state.drawWedge = Math.floor(mod(ang - (wedgeAxis(0) - A / 2), 360) / A) % state.drawN;
+    syncControls(); save(); render();
   });
-  preview.addEventListener('pointermove', e => {
-    if (!penDraft) return;
-    const p = rawPoint(e, preview);
-    if (dist(p, penDraft.pts[penDraft.pts.length - 1]) > 2) { penDraft.pts.push(p); render(); }
-  });
-  function penEnd() {
-    if (!penDraft) return;
-    const d = penDraft;
-    penDraft = null;
-    d.pts = simplify(d.pts, 1.2).map(p => ({ x: f(p.x), y: f(p.y) }));
-    pushHistory();
-    state.drawings.push(d);
-    save(); render();
-  }
-  preview.addEventListener('pointerup', penEnd);
-  preview.addEventListener('pointercancel', penEnd);
 
   // ---- Controls
+  function setHint() {
+    const b = document.querySelector(`#tools [data-tool="${tool}"]`);
+    const h = HINTS[tool];
+    $('hint').innerHTML = `<b>${b.dataset.name}</b> · ${typeof h === 'string' ? h : h[mode]}`;
+  }
   function setTool(t) {
     if (draft && draft.type === 'poly') finishPoly();
     cancelDraft();
     tool = t;
+    if (t !== 'erase') lastTool[mode] = t;
     if (t !== 'select') selected = -1;
     for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t);
-    editor.setAttribute('class', 'tool-' + t);
-    preview.setAttribute('class', 'tool-' + t);
-    $('hint').textContent = HINTS[t];
+    editor.setAttribute('class', `canvas tool-${t}`);
+    setHint();
     render();
+  }
+  function setMode(m) {
+    if (draft && draft.type === 'poly') finishPoly();
+    mode = m;
+    for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m);
+    for (const el of document.querySelectorAll('#tools [data-m]')) el.hidden = el.dataset.m !== m;
+    $('cutOpts').hidden = m !== 'cut';
+    $('drawOpts').hidden = m !== 'draw';
+    $('workTitle').textContent = m === 'cut' ? 'Folded paper' : 'Drawing wedge';
+    $('clear').textContent = m === 'cut' ? 'Clear cuts' : 'Clear drawings';
+    $('clear').title = m === 'cut' ? 'Remove every cut' : 'Remove every drawn line';
+    preview.setAttribute('class', `canvas mode-${m}`);
+    save();
+    setTool(lastTool[m]);
   }
   function syncControls() {
     $('width').value = state.width;
     $('widthVal').textContent = state.width;
     $('fold').value = state.fold;
-    $('size').value = state.size;
-    $('unit').value = state.unit;
     $('snap').checked = state.snap;
-    $('name').value = state.name;
+    $('docName').textContent = state.name || 'Untitled';
     $('penColor').value = state.penColor;
     $('penW').value = state.penW;
     $('penWVal').textContent = state.penW;
-    $('penSym').value = state.penSym;
+
+    const n = state.drawN, dn = $('drawN'), dw = $('drawWedge');
+    dn.length = 0;
+    for (const c of WEDGE_COUNTS.includes(n) ? WEDGE_COUNTS : [...WEDGE_COUNTS, n])
+      dn.add(new Option(c === 1 ? 'None (whole sheet)' : `${c} × ${fmt(360 / c)}°`, c));
+    dn.value = n;
+    dw.length = 0;
+    if (n === 1) dw.add(new Option('Whole sheet', 'all'));
+    else {
+      dw.add(new Option(`All ${n} wedges`, 'all'));
+      for (let j = 0; j < n; j++) dw.add(new Option(`Wedge ${j + 1} only`, j));
+    }
+    dw.value = state.drawWedge;
+    dw.disabled = n === 1;
+    $('drawMirror').checked = state.drawMirror;
+    $('drawMirror').disabled = !drawAll();
+    $('mirrorOpt').style.opacity = drawAll() ? '' : '.45';
+
+    const ps = $('paper');
+    if (!ps.length) {
+      for (const k in PAPERS) ps.add(new Option(`${PAPERS[k].name} (${fmt(PAPERS[k].w)} × ${fmt(PAPERS[k].h)} ${PAPERS[k].unit})`, k));
+      ps.add(new Option('Custom size…', 'custom'));
+    }
+    ps.value = state.paper;
+    $('customSize').hidden = state.paper !== 'custom';
+    $('customW').value = state.customW;
+    $('customH').value = state.customH;
+    $('unit').value = state.unit;
+    const p = paperSize(), across = Math.min(p.w, p.h);
+    $('paperInfo').innerHTML = `Dashed outline: <b>${p.name}</b> paper, ${fmt(p.w)} × ${fmt(p.h)} ${p.unit}. ` +
+      `The snowflake is <b>${fmt(across)} ${p.unit}</b> across` +
+      (mode === 'draw' && state.drawN > 1 ? '. Click a wedge to draw on it' : '');
   }
 
+  $('modes').addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]');
+    if (b && b.dataset.mode !== mode) { setMode(b.dataset.mode); syncControls(); }
+  });
+  for (const b of document.querySelectorAll('#tools [data-tool]')) b.title = `${b.dataset.name} (${b.dataset.key})`;
   $('tools').addEventListener('click', e => {
     const b = e.target.closest('[data-tool]');
     if (b) setTool(b.dataset.tool);
   });
   $('snap').addEventListener('change', e => { state.snap = e.target.checked; save(); });
   $('fold').addEventListener('change', e => { state.fold = +e.target.value; save(); render(); });
-  $('size').addEventListener('change', e => {
-    const v = +e.target.value;
-    if (v > 0) state.size = v; else e.target.value = state.size;
-    save();
-  });
-  $('unit').addEventListener('change', e => {
-    const mm = sizeMM();
-    state.unit = e.target.value;
-    state.size = state.unit === 'in' ? +(mm / 25.4).toFixed(2) : Math.round(mm);
-    syncControls(); save();
-  });
   let widthEditing = false;
   $('width').addEventListener('input', e => {
     state.width = +e.target.value;
@@ -922,107 +1196,253 @@
   $('undo').addEventListener('click', undo);
   $('redo').addEventListener('click', redo);
   $('del').addEventListener('click', () => removeShape(selected));
-  $('clear').addEventListener('click', () => {
-    if (!state.shapes.length && !state.drawings.length) return;
-    pushHistory(); state.shapes = []; state.drawings = []; selected = -1; cancelDraft(); save(); render();
+  $('clear').addEventListener('click', async () => {
+    const what = mode === 'cut' ? 'cuts' : 'drawings';
+    if (!await confirmDlg(`Clear all ${what}?`, `This removes every ${mode === 'cut' ? 'cut' : 'drawn line'} from the design. You can bring them back with Undo.`, `Clear ${what}`, true)) return;
+    pushHistory();
+    if (mode === 'cut') state.shapes = []; else state.drawings = [];
+    selected = -1; cancelDraft(); save(); render();
   });
 
   $('penColor').addEventListener('input', e => { state.penColor = cleanColor(e.target.value); save(); });
   $('penW').addEventListener('input', e => { state.penW = +e.target.value; $('penWVal').textContent = state.penW; save(); });
-  $('penSym').addEventListener('change', e => { state.penSym = cleanSym(e.target.value); save(); });
+  $('drawN').addEventListener('change', e => {
+    state.drawN = cleanN(e.target.value); state.drawWedge = 'all';
+    syncControls(); save(); render();
+  });
+  $('drawWedge').addEventListener('change', e => {
+    state.drawWedge = e.target.value === 'all' ? 'all' : +e.target.value;
+    syncControls(); save(); render();
+  });
+  $('drawMirror').addEventListener('change', e => { state.drawMirror = e.target.checked; save(); });
 
-  // ---- Saving designs: a library kept in this browser, plus files on disk
+  $('paper').addEventListener('change', e => {
+    if (e.target.value === 'custom' && state.paper !== 'custom') {
+      // Start the custom size from the sheet that was showing
+      const p = paperSize();
+      state.customW = p.w; state.customH = p.h; state.unit = p.unit;
+    }
+    state.paper = e.target.value;
+    syncControls(); save(); render();
+  });
+  for (const k of ['customW', 'customH']) $(k).addEventListener('change', e => {
+    if (validSize(e.target.value)) state[k] = +e.target.value;
+    syncControls(); save(); render();
+  });
+  $('unit').addEventListener('change', e => {
+    const to = e.target.value, k = to === state.unit ? 1 : to === 'mm' ? 25.4 : 1 / 25.4;
+    state.customW = to === 'mm' ? Math.round(state.customW * k) : +(state.customW * k).toFixed(2);
+    state.customH = to === 'mm' ? Math.round(state.customH * k) : +(state.customH * k).toFixed(2);
+    state.unit = to;
+    syncControls(); save(); render();
+  });
+
+  // ---- Dialogs
+  function h(tag, props, ...kids) {
+    const el = document.createElement(tag);
+    for (const k in props || {}) {
+      if (k === 'class') el.className = props[k];
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), props[k]);
+      else if (props[k] === true) el.setAttribute(k, '');
+      else if (props[k] !== false && props[k] != null) el.setAttribute(k, props[k]);
+    }
+    el.append(...kids.flat().filter(k => k != null && k !== false));
+    return el;
+  }
+  // Shows a modal dialog and resolves with the value of the button pressed, or
+  // null if it was dismissed. A button's value may be a function, called when
+  // it is pressed; returning undefined from it keeps the dialog open.
+  // content may be a function, which is handed a close(value) callback.
+  function dialog({ title, content, buttons, wide }) {
+    return new Promise(resolve => {
+      let result = null;
+      const close = v => { result = v; dlg.close(); };
+      const press = async b => {
+        const v = typeof b.value === 'function' ? await b.value() : b.value;
+        if (v !== undefined) close(v);
+      };
+      const main = buttons.find(b => b.kind === 'primary' || b.kind === 'danger');
+      const dlg = h('dialog', { class: 'dlg' + (wide ? ' wide' : '') },
+        h('form', { onsubmit: e => { e.preventDefault(); if (main) press(main); } },
+          h('h2', null, title),
+          h('div', { class: 'body' }, typeof content === 'function' ? content(close) : content),
+          h('div', { class: 'actions' }, buttons.map(b => h('button', {
+            type: b === main ? 'submit' : 'button', class: [b.kind, b.left && 'left'].filter(Boolean).join(' '),
+            onclick: e => { if (b !== main) { e.preventDefault(); press(b); } },
+          }, b.label)))));
+      dlg.addEventListener('click', e => { if (e.target === dlg) close(null); }); // the backdrop
+      dlg.addEventListener('close', () => { dlg.remove(); resolve(result); });
+      document.body.append(dlg);
+      dlg.showModal();
+      const first = dlg.querySelector('.body input[type="text"]') || dlg.querySelector('.actions button[type="submit"]');
+      if (first) { first.focus(); if (first.select) first.select(); }
+    });
+  }
+  const para = t => h('p', null, t);
+  const alertDlg = (title, msg) => dialog({ title, content: para(msg), buttons: [{ label: 'OK', value: true, kind: 'primary' }] });
+  const confirmDlg = (title, msg, ok = 'OK', danger = false) => dialog({
+    title, content: para(msg),
+    buttons: [{ label: 'Cancel', value: null }, { label: ok, value: true, kind: danger ? 'danger' : 'primary' }],
+  });
+  let toastTimer;
+  function toast(text) {
+    $('toast').textContent = text;
+    $('toast').classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800);
+  }
+  // A list of options to pick one from
+  function choices(name, items, chosen) {
+    return h('div', { class: 'choices' }, items.map(it => h('label', { class: 'choice' },
+      h('input', { type: 'radio', name, value: it.value, checked: it.value === chosen }),
+      h('span', null, it.label, h('small', null, it.note)))));
+  }
+  const picked = name => document.querySelector(`dialog[open] input[name="${name}"]:checked`).value;
+
+  // ---- Designs: a library kept in this browser, plus files on disk
   const design = () => ({
-    app: 'snowflake-maker', version: 1, name: state.name, fold: state.fold, size: state.size, unit: state.unit,
+    app: 'snowflake-maker', version: 2, name: state.name, fold: state.fold,
+    paper: state.paper, customW: state.customW, customH: state.customH, unit: state.unit,
+    drawN: state.drawN, drawMirror: state.drawMirror,
     shapes: state.shapes, drawings: state.drawings,
   });
   function readLib() {
-    try { const l = JSON.parse(localStorage.getItem(LIB)); return Array.isArray(l) ? l : []; } catch { return []; }
+    try { const l = JSON.parse(localStorage.getItem(LIB)); return Array.isArray(l) ? l.filter(d => d && typeof d.name === 'string') : []; } catch { return []; }
   }
-  function refreshLib(chosen = '') {
-    const sel = $('library');
-    sel.length = 1;
-    for (const d of readLib()) if (d && typeof d.name === 'string') sel.add(new Option(d.name, d.name));
-    sel.value = chosen;
-    if (sel.selectedIndex < 0) sel.value = '';
-    $('delLib').disabled = !sel.value;
+  function writeLib(lib) {
+    try { localStorage.setItem(LIB, JSON.stringify(lib)); return true; } catch { return false; }
   }
+  const inLib = name => readLib().find(d => d.name === name);
+  const isEmpty = () => !state.shapes.length && !state.drawings.length;
+  const isDirty = () => !isEmpty() && JSON.stringify(inLib(state.name)) !== JSON.stringify(design());
+
   function openDesign(d) {
     pushHistory();
     applyDesign(d);
     selected = -1; cancelDraft(); syncControls(); save(); render();
   }
-  function flash(btn, text) {
-    const old = btn.textContent;
-    btn.textContent = text;
-    setTimeout(() => { btn.textContent = old; }, 1200);
-  }
-  function saveToLibrary() {
-    state.name = $('name').value.trim() || 'Untitled';
-    $('name').value = state.name;
-    const lib = readLib().filter(d => d && d.name !== state.name);
+  async function storeDesign() {
+    const lib = readLib().filter(d => d.name !== state.name);
     lib.push(design());
-    lib.sort((a, b) => String(a.name).localeCompare(String(b.name)));
-    try { localStorage.setItem(LIB, JSON.stringify(lib)); }
-    catch { alert('Could not save: this browser\'s storage is full or switched off. Use "Save to file" instead.'); return; }
-    save(); refreshLib(state.name); flash($('saveLib'), 'Saved');
+    lib.sort((a, b) => a.name.localeCompare(b.name));
+    if (!writeLib(lib)) {
+      await alertDlg('Could not save', 'This browser\'s storage is full or switched off. Use Export from the menu to save the design as a file instead.');
+      return false;
+    }
+    syncControls(); save(); toast(`Saved “${state.name}”`);
+    return true;
   }
-  $('name').addEventListener('change', e => { state.name = e.target.value.trim(); save(); });
-  $('saveLib').addEventListener('click', saveToLibrary);
-  $('library').addEventListener('change', e => {
-    const d = readLib().find(x => x && x.name === e.target.value);
-    if (d) openDesign(d);
-    $('delLib').disabled = !e.target.value;
-  });
-  $('delLib').addEventListener('click', () => {
-    const name = $('library').value;
-    if (!name || !confirm(`Delete the saved design "${name}"? This cannot be undone.`)) return;
-    try { localStorage.setItem(LIB, JSON.stringify(readLib().filter(d => d && d.name !== name))); } catch {}
-    refreshLib();
-  });
-  function download(text, type, filename) {
+  async function saveAs() {
+    const input = h('input', { type: 'text', maxlength: 60, value: state.name, placeholder: 'My snowflake' });
+    const name = await dialog({
+      title: 'Save design as',
+      content: [h('label', { class: 'field' }, 'Name', input), para('Designs are kept in this browser. Use Export to save one as a file.')],
+      buttons: [{ label: 'Cancel', value: null }, { label: 'Save', kind: 'primary', value: () => input.value.trim() || (input.focus(), undefined) }],
+    });
+    if (!name) return false;
+    if (name !== state.name && inLib(name) &&
+        !await confirmDlg('Replace design?', `A design called “${name}” is already saved. Replace it with this one?`, 'Replace', true)) return false;
+    state.name = name;
+    return storeDesign();
+  }
+  const saveDesign = () => state.name ? storeDesign() : saveAs();
+
+  // Before the current design is replaced: offer to save it. Resolves false to stay put.
+  async function guardUnsaved(title) {
+    if (!isDirty()) return true;
+    const r = await dialog({
+      title,
+      content: para(`“${state.name || 'Untitled'}” has changes that are not saved.`),
+      buttons: [{ label: 'Cancel', value: null }, { label: 'Don\'t save', value: 'discard' }, { label: 'Save', value: 'save', kind: 'primary' }],
+    });
+    if (r === 'save') return saveDesign();
+    return r === 'discard';
+  }
+  function blank() {
+    pushHistory();
+    state.shapes = []; state.drawings = []; state.name = '';
+    selected = -1; cancelDraft(); syncControls(); save(); render();
+  }
+  async function newDesign() { if (await guardUnsaved('Start a new design?')) blank(); }
+  async function removeFromLib(name) {
+    if (!await confirmDlg('Delete design?', `Delete the saved design “${name}”? This cannot be undone.`, 'Delete', true)) return false;
+    writeLib(readLib().filter(d => d.name !== name));
+    return true;
+  }
+  async function deleteDesign() {
+    if (inLib(state.name)) { if (await removeFromLib(state.name)) { blank(); toast('Design deleted'); } }
+    else if (isEmpty()) await alertDlg('Nothing to delete', 'This design is empty and has not been saved.');
+    else if (await confirmDlg('Discard design?', 'This design has not been saved. Discard it and start again?', 'Discard', true)) blank();
+  }
+
+  // A picture of a saved design, drawn by borrowing the current state for a moment
+  function thumbnail(d) {
+    const keep = JSON.stringify(state);
+    try { applyDesign(d); return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildSVG('full')); }
+    catch { return ''; }
+    finally { Object.assign(state, JSON.parse(keep)); }
+  }
+  async function openDialog() {
+    const r = await dialog({
+      title: 'Open design', wide: true,
+      content: close => {
+        const lib = readLib();
+        if (!lib.length) return para('No designs are saved in this browser yet. Choose Save from the menu to keep one here.');
+        const grid = h('div', { class: 'designs' });
+        for (const d of lib) {
+          const n = (Array.isArray(d.shapes) ? d.shapes.length : 0);
+          const card = h('div', { class: 'design' },
+            h('button', { type: 'button', class: 'open', onclick: () => close({ design: d }) },
+              h('img', { src: thumbnail(d), alt: '' }), h('span', null, d.name),
+              h('small', null, `${n} cut${n === 1 ? '' : 's'} · ${+d.fold === 30 ? 30 : 60}° fold`)),
+            h('button', {
+              type: 'button', class: 'trash', title: `Delete “${d.name}”`, 'aria-label': `Delete ${d.name}`,
+              onclick: async () => { if (await removeFromLib(d.name)) { card.remove(); if (!grid.children.length) close(null); } },
+            }, trashIcon()));
+          grid.append(card);
+        }
+        return grid;
+      },
+      buttons: [{ label: 'Open from file…', value: 'file', left: true }, { label: 'Cancel', value: null }],
+    });
+    if (r === 'file') { importFile(); return; }
+    if (r && r.design && await guardUnsaved('Open another design?')) openDesign(r.design);
+  }
+  function trashIcon() {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 16 16');
+    s.innerHTML = '<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v3.5M9 7v3.5"/>';
+    return s;
+  }
+
+  function download(data, type, filename) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
     a.download = filename;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   const fileStem = () => (state.name || 'snowflake').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'snowflake';
-  $('saveFile').addEventListener('click', () => {
-    state.name = $('name').value.trim();
-    download(JSON.stringify(design()), 'application/json', fileStem() + '.snowflake.json');
-  });
-  $('openFile').addEventListener('click', () => $('fileInput').click());
+  function importFile() { $('fileInput').click(); }
   $('fileInput').addEventListener('change', async e => {
     const file = e.target.files[0];
-    if (!file) return;
-    try {
-      const d = JSON.parse(await file.text());
-      if (!d || !Array.isArray(d.shapes)) throw 0;
-      if (typeof d.name !== 'string' || !d.name) d.name = file.name.replace(/(\.snowflake)?\.json$/i, '');
-      openDesign(d);
-      refreshLib();
-    } catch { alert('That file is not a Snowflake Maker design.'); }
     e.target.value = '';
+    if (!file) return;
+    let d;
+    try {
+      d = JSON.parse(await file.text());
+      if (!d || !Array.isArray(d.shapes)) throw 0;
+    } catch { await alertDlg('Could not open file', 'That file is not a Snowflake Maker design.'); return; }
+    if (typeof d.name !== 'string' || !d.name) d.name = file.name.replace(/(\.snowflake)?\.json$/i, '');
+    if (await guardUnsaved('Open another design?')) openDesign(d);
   });
 
-  const KEYS = { d: 'pen', v: 'select', l: 'line', p: 'poly', b: 'curve', c: 'circle', e: 'ellipse', r: 'rect', f: 'free', x: 'erase' };
-  window.addEventListener('keydown', e => {
-    const k = e.key.toLowerCase();
-    if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveToLibrary(); return; }
-    if (e.target.matches('input[type="number"], input[type="text"], select, textarea')) return;
-    if (e.ctrlKey || e.metaKey) {
-      if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
-      else if (k === 'y') { e.preventDefault(); redo(); }
-      return;
-    }
-    if (k === 'escape') { cancelDraft(); selected = -1; render(); }
-    else if (k === 'enter') finishPoly();
-    else if (k === 'delete' || k === 'backspace') { if (selected >= 0) { e.preventDefault(); removeShape(selected); } }
-    else if (KEYS[k] && !e.altKey) setTool(KEYS[k]);
-  });
-
-  // ---- Output: print and SVG export, sized to the chosen snowflake width
+  // ---- Output: print and export, at the true size for the chosen paper
+  const OUTPUTS = [
+    { value: 'sheet', label: 'Fold-and-cut sheet', note: 'The whole page with the cuts shaded, the fold lines and your drawings. Fold it on the dashed lines and cut.' },
+    { value: 'segment', label: 'Cutting template', note: 'The folded wedge at true size with the parts to cut away shaded. Lay it on paper you have already folded.' },
+    { value: 'full', label: 'Finished snowflake', note: 'What the snowflake looks like once it is cut and unfolded.' },
+  ];
   function buildSVG(kind) {
     const pad = 10, mmPerUnit = sizeMM() / (2 * R), w = wedge();
     const mm = n => f(n * mmPerUnit) + 'mm';
@@ -1036,15 +1456,14 @@
     if (kind === 'sheet') {
       // The whole sheet before folding: everything to cut away is shaded,
       // fold lines are dashed, and the drawings sit on the paper that stays.
-      let folds = '';
-      for (let k = 0; k < 360 / state.fold; k++)
-        folds += `<line x1="0" y1="0" x2="0" y2="${-R}" transform="rotate(${state.fold / 2 + k * state.fold})"/>`;
-      return head(-R - pad, -R - pad, 2 * (R + pad), 2 * (R + pad) + 30) +
+      const pg = pageUnits(), room = pg.h / 2 - R >= 40;
+      return head(-pg.w / 2, -pg.h / 2, pg.w, pg.h) +
+        `<rect x="${f(-pg.w / 2)}" y="${f(-pg.h / 2)}" width="${f(pg.w)}" height="${f(pg.h)}" fill="#fff"/>` +
         `<circle r="${R}" fill="#b9c0c9"/>` +
         snowflakeMarkup(state.shapes, 'sheet-mask', '#fff', state.drawings) +
-        `<g stroke="#6b7480" stroke-width="1" stroke-dasharray="8 6">${folds}</g>` +
+        `<g stroke="#6b7480" stroke-width="1" stroke-dasharray="8 6">${foldLines()}</g>` +
         `<circle r="${R}" fill="none" stroke="#000" stroke-width="1.5"/>` +
-        `<text x="0" y="${R + pad + 20}" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#000">Fold on the dashed lines, then cut away the shaded areas and everything outside the circle</text>` +
+        (room ? `<text x="0" y="${R + 28}" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#000">Fold on the dashed lines, then cut away the shaded areas and everything outside the circle</text>` : '') +
         '</svg>';
     }
     // Cutting template: the folded wedge at true size, cuts shaded
@@ -1059,30 +1478,149 @@
   }
 
   function printSVG(kind) {
+    const p = paperMM();
+    $('pageStyle').textContent = `@page { size: ${f(p.w)}mm ${f(p.h)}mm; margin: 0; }`;
     let svg = buildSVG(kind);
-    // The template keeps its true size; the finished snowflake is scaled to fit the page
-    if (kind !== 'segment') svg = svg.replace(/ width="[^"]+" height="[^"]+"/, ' class="fit"');
+    // The sheet fills the page; the others sit in the middle of it at true size
+    if (kind === 'sheet') svg = svg.replace(/ width="[^"]+" height="[^"]+"/, ' class="page"');
     $('print-area').innerHTML = svg;
     window.print();
   }
   window.addEventListener('afterprint', () => { $('print-area').innerHTML = ''; });
 
-  function downloadSVG(kind) {
-    const suffix = { full: '', segment: '-template', sheet: '-sheet' }[kind];
-    download('<?xml version="1.0" encoding="UTF-8"?>\n' + buildSVG(kind), 'image/svg+xml', fileStem() + suffix + '.svg');
+  async function svgToPng(svg, white) {
+    const [, , vw, vh] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    const k = 2400 / Math.max(vw, vh);
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(vw * k); cv.height = Math.round(vh * k);
+      const c = cv.getContext('2d');
+      if (white) { c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); }
+      c.drawImage(img, 0, 0, cv.width, cv.height);
+      return await new Promise(res => cv.toBlob(res, 'image/png'));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function exportAs(kind, format) {
+    if (kind === 'design') { download(JSON.stringify(design()), 'application/json', fileStem() + '.snowflake.json'); return; }
+    const stem = fileStem() + { full: '', segment: '-template', sheet: '-sheet' }[kind];
+    const svg = buildSVG(kind);
+    if (format === 'svg') { download('<?xml version="1.0" encoding="UTF-8"?>\n' + svg, 'image/svg+xml', stem + '.svg'); return; }
+    try {
+      const png = await svgToPng(svg, kind !== 'full');
+      if (!png) throw 0;
+      download(png, 'image/png', stem + '.png');
+    } catch { await alertDlg('Could not export', 'This browser could not make a PNG image. Try exporting as SVG instead.'); }
+  }
+  let lastOutput = 'sheet', lastFormat = 'svg';
+  async function exportDialog() {
+    const fmtSel = h('select', null, h('option', { value: 'svg' }, 'SVG (vector, true size)'), h('option', { value: 'png' }, 'PNG (image)'));
+    fmtSel.value = lastFormat;
+    const fmtRow = h('label', { class: 'field' }, 'Format', fmtSel);
+    const list = choices('out', [...OUTPUTS,
+      { value: 'design', label: 'Design file', note: 'A .snowflake.json file you can keep, share and open again here.' }], lastOutput);
+    list.addEventListener('change', () => { fmtRow.hidden = picked('out') === 'design'; });
+    fmtRow.hidden = lastOutput === 'design';
+    const r = await dialog({
+      title: 'Export', content: [list, fmtRow],
+      buttons: [{ label: 'Cancel', value: null }, { label: 'Export', kind: 'primary', value: () => ({ kind: picked('out'), format: fmtSel.value }) }],
+    });
+    if (!r) return;
+    lastOutput = r.kind; lastFormat = r.format;
+    await exportAs(r.kind, r.format);
+  }
+  async function printDialog() {
+    const p = paperSize();
+    const kind = await dialog({
+      title: 'Print',
+      content: [choices('out', OUTPUTS, lastOutput === 'design' ? 'sheet' : lastOutput),
+        para(`Prints at true size for ${p.name} paper (${fmt(p.w)} × ${fmt(p.h)} ${p.unit}). In the print window, keep the scale at 100%.`)],
+      buttons: [{ label: 'Cancel', value: null }, { label: 'Print', kind: 'primary', value: () => picked('out') }],
+    });
+    if (!kind) return;
+    lastOutput = kind;
+    printSVG(kind);
+  }
+  function helpDialog() {
+    const steps = [
+      ['Fold', 'Fold a sheet in half, then into thirds around the middle of the fold to get a 60° wedge. Fold that in half once more for the 30° wedge.'],
+      ['Cut', 'In Cut mode, draw the shapes to cut out of the folded paper. Anything a cut separates from the middle falls away, so the outermost cut shapes the edge of the snowflake.'],
+      ['Draw', 'In Draw mode, decorate the snowflake with the pen. Choose how many wedges to split it into, then draw on one wedge or on all of them at once. Drawings are printed, not cut.'],
+      ['Print', 'Print the fold-and-cut sheet to fold and cut the printed page itself, or print the cutting template and lay it on paper you have already folded, tip at the centre. Cut away the shaded areas through all layers.'],
+    ];
+    return dialog({
+      title: 'How it works', wide: true,
+      content: h('ol', null, steps.map(([b, t]) => h('li', null, h('b', null, b + '. '), t))),
+      buttons: [{ label: 'Got it', value: true, kind: 'primary' }],
+    });
   }
 
-  $('printSeg').addEventListener('click', () => printSVG('segment'));
-  $('printFull').addEventListener('click', () => printSVG('full'));
-  $('svgSeg').addEventListener('click', () => downloadSVG('segment'));
-  $('svgFull').addEventListener('click', () => downloadSVG('full'));
-  $('printSheet').addEventListener('click', () => printSVG('sheet'));
-  $('svgSheet').addEventListener('click', () => downloadSVG('sheet'));
+  // ---- Menu
+  const ACTIONS = {
+    new: newDesign, open: openDialog, save: saveDesign, saveAs, delete: deleteDesign,
+    import: importFile, export: exportDialog, print: printDialog, help: helpDialog,
+  };
+  const menu = $('menu'), menuBtn = $('menuBtn');
+  function toggleMenu(open = menu.hidden) {
+    menu.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', open);
+    if (open) menu.querySelector('button').focus();
+  }
+  menuBtn.addEventListener('click', () => toggleMenu());
+  menu.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    toggleMenu(false);
+    ACTIONS[b.dataset.act]();
+  });
+  menu.addEventListener('keydown', e => {
+    const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Escape' || e.key === 'Tab') { e.stopPropagation(); toggleMenu(false); menuBtn.focus(); }
+  });
+  document.addEventListener('pointerdown', e => {
+    if (!menu.hidden && !menu.contains(e.target) && !menuBtn.contains(e.target)) toggleMenu(false);
+  });
+  $('docName').addEventListener('click', saveAs);
 
-  refreshLib(state.name);
+  // ---- Keyboard
+  const KEYS = {
+    v: ['cut', 'select'], p: ['cut', 'poly'], f: ['cut', 'free'], c: ['cut', 'circle'], e: ['cut', 'ellipse'],
+    r: ['cut', 'rect'], l: ['cut', 'line'], b: ['cut', 'curve'], d: ['draw', 'pen'], s: ['draw', 'stroke'],
+  };
+  const SHORTCUTS = { s: 'save', o: 'open', p: 'print', e: 'export' };
+  window.addEventListener('keydown', e => {
+    const k = e.key.toLowerCase(), cmd = e.ctrlKey || e.metaKey;
+    const busy = document.querySelector('dialog[open]');
+    if (cmd && SHORTCUTS[k] && !e.altKey) {
+      e.preventDefault();
+      if (!busy) { toggleMenu(false); ACTIONS[k === 's' && e.shiftKey ? 'saveAs' : SHORTCUTS[k]](); }
+      return;
+    }
+    if (busy || !menu.hidden) return;
+    if (e.target.matches('input[type="number"], input[type="text"], select, textarea')) return;
+    if (cmd) {
+      if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (k === 'y') { e.preventDefault(); redo(); }
+      return;
+    }
+    if (e.altKey) return;
+    if (k === 'escape') { cancelDraft(); selected = -1; render(); }
+    else if (k === 'enter') finishPoly();
+    else if (k === 'delete' || k === 'backspace') { if (selected >= 0) { e.preventDefault(); removeShape(selected); } }
+    else if (k === 'x') setTool('erase');
+    else if (KEYS[k]) {
+      const [m, t] = KEYS[k];
+      if (m !== mode) { lastTool[m] = t; setMode(m); syncControls(); } else setTool(t);
+    }
+  });
 
+  setMode(mode);
   syncControls();
-  setTool('poly');
 })();
 </script>
 </body>
