@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowflake Maker</title>
+<style>
+  :root {
+    --bg: #0b1626;
+    --panel: #12233a;
+    --panel-2: #183050;
+    --line: #2a4468;
+    --text: #e6f0fb;
+    --muted: #8fa9c6;
+    --ink: #f2f8ff;
+    --accent: #5fc3ff;
+    --danger: #ff8a8a;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  h1 { font-size: 18px; margin: 0 auto 0 0; font-weight: 600; letter-spacing: .02em; }
+  h1 span { color: var(--accent); }
+  .group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .group + .group { padding-left: 12px; border-left: 1px solid var(--line); }
+  .group-label { color: var(--muted); font-size: 12px; margin-right: 4px; }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #04121f; }
+  button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  kbd { font: 11px ui-monospace, Consolas, monospace; opacity: .6; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+    padding: 8px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+  }
+  label.opt { display: inline-flex; align-items: center; gap: 5px; color: var(--text); cursor: pointer; }
+  input[type="range"] { width: 110px; accent-color: var(--accent); }
+  input[type="checkbox"] { accent-color: var(--accent); }
+  #widthVal { display: inline-block; width: 2ch; text-align: right; color: var(--muted); }
+  main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  .pane {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .pane h2 {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .pane h2 em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .pane svg { flex: 1; min-height: 0; width: 100%; display: block; }
+  #editor { touch-action: none; cursor: crosshair; user-select: none; }
+  #editor.tool-select, #editor.tool-erase { cursor: default; }
+  #editor.tool-select .hit *, #editor.tool-erase .hit * { cursor: pointer; }
+  #print-area { display: none; }
+  @media (max-width: 800px) {
+    body { height: auto; }
+    main { grid-template-columns: 1fr; }
+    .pane svg { aspect-ratio: 1; flex: none; }
+  }
+  @page { margin: 10mm; }
+  @media print {
+    body { background: #fff; display: block; height: auto; }
+    body > *:not(#print-area) { display: none !important; }
+    #print-area { display: block; }
+    #print-area svg { display: block; width: 100%; height: auto; max-height: 260mm; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1><span>&#10052;</span> Snowflake Maker</h1>
+  <div class="group">
+    <span class="group-label">Single segment</span>
+    <button id="printSeg">Print</button>
+    <button id="svgSeg">Export SVG</button>
+  </div>
+  <div class="group">
+    <span class="group-label">Full snowflake</span>
+    <button id="printFull">Print</button>
+    <button id="svgFull">Export SVG</button>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="group" id="tools">
+    <button data-tool="select" title="Select and move (V)"><svg viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.5L6.5 13z"/></svg>Select <kbd>V</kbd></button>
+    <button data-tool="line" title="Straight line (L). Hold Shift for 15° angles"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11"/></svg>Line <kbd>L</kbd></button>
+    <button data-tool="poly" title="Connected lines (P). Click each point, double-click or Enter to finish"><svg viewBox="0 0 16 16"><path d="M2 13l4-9 4 6 4-7"/></svg>Polyline <kbd>P</kbd></button>
+    <button data-tool="curve" title="Curve (B). Drag from start to end, then click to set the bend"><svg viewBox="0 0 16 16"><path d="M2 13C3 4 11 3 14 3"/></svg>Curve <kbd>B</kbd></button>
+    <button data-tool="circle" title="Circle (C). Drag from the centre outward"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></svg>Circle <kbd>C</kbd></button>
+    <button data-tool="ellipse" title="Ellipse (E). Drag corner to corner"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="8" rx="6.5" ry="4"/></svg>Ellipse <kbd>E</kbd></button>
+    <button data-tool="rect" title="Rectangle (R). Drag corner to corner"><svg viewBox="0 0 16 16"><rect x="2.5" y="4" width="11" height="8"/></svg>Rectangle <kbd>R</kbd></button>
+    <button data-tool="free" title="Freehand (F)"><svg viewBox="0 0 16 16"><path d="M2 11c2-6 4 3 6-2s3-5 6-3"/></svg>Freehand <kbd>F</kbd></button>
+    <button data-tool="erase" title="Erase (X). Click a shape to delete it"><svg viewBox="0 0 16 16"><path d="M6 13l-3.5-3.5 7-7 4 4L7 13zM6 13h8"/></svg>Erase <kbd>X</kbd></button>
+  </div>
+  <div class="group">
+    <label class="opt" title="Line thickness. Also changes the selected shape">Thickness
+      <input type="range" id="width" min="1" max="40" step="1"><span id="widthVal"></span></label>
+  </div>
+  <div class="group">
+    <label class="opt" title="Reflect the drawing across the segment's centre line, like a real snowflake"><input type="checkbox" id="mirror"> Mirror</label>
+    <label class="opt" title="Cut off anything drawn outside the segment"><input type="checkbox" id="clip"> Clip to segment</label>
+    <label class="opt" title="Snap points to the grid and to existing endpoints"><input type="checkbox" id="snap"> Snap</label>
+    <label class="opt" title="Include the dashed segment outline when printing or exporting the single segment"><input type="checkbox" id="outline"> Outline on segment output</label>
+  </div>
+  <div class="group">
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    <button id="del" title="Delete selected shape (Delete)">Delete</button>
+    <button id="clear" title="Remove everything">Clear</button>
+  </div>
+</div>
+
+<main>
+  <section class="pane">
+    <h2>Draw one segment <em id="hint"></em></h2>
+    <svg id="editor" viewBox="-275 -520 550 540" preserveAspectRatio="xMidYMid meet"></svg>
+  </section>
+  <section class="pane">
+    <h2>Full snowflake</h2>
+    <svg id="preview" viewBox="-520 -520 1040 1040" preserveAspectRatio="xMidYMid meet"></svg>
+  </section>
+</main>
+
+<div id="print-area"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- Geometry: the segment is a 60° wedge, apex at the origin, pointing up.
+  const R = 500, HX = 250, HY = 433.013;
+  const WEDGE = `M0,0L${-HX},${-HY}A${R},${R} 0 0 1 ${HX},${-HY}Z`;
+  const STORE = 'snowflake-maker-v1';
+
+  const $ = id => document.getElementById(id);
+  const editor = $('editor'), preview = $('preview');
+  const f = n => +n.toFixed(2);
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  const state = { shapes: [], mirror: true, clip: true, snap: false, outline: true, width: 6 };
+  try { Object.assign(state, JSON.parse(localStorage.getItem(STORE)) || {}); } catch {}
+
+  let tool = 'line';
+  let draft = null;        // shape being drawn
+  let anchor = null;       // pointer-down point of the current drag
+  let dragging = false;
+  let curvePhase = 0;      // 0: dragging the chord, 1: choosing the bend
+  let selected = -1;
+  let moveLast = null, moveStarted = false;
+  const undoStack = [], redoStack = [];
+
+  const HINTS = {
+    select: 'Click a shape to select it, drag to move',
+    line: 'Drag to draw. Shift = 15° steps',
+    poly: 'Click each point. Double-click or Enter to finish',
+    curve: 'Drag start to end, then click to set the bend',
+    circle: 'Drag from the centre outward',
+    ellipse: 'Drag corner to corner',
+    rect: 'Drag corner to corner',
+    free: 'Drag to draw',
+    erase: 'Click a shape to delete it',
+  };
+
+  // ---- Shape -> SVG markup
+  function freePath(pts) {
+    if (pts.length < 3) return 'M' + pts.map(p => `${f(p.x)},${f(p.y)}`).join('L');
+    let d = `M${f(pts[0].x)},${f(pts[0].y)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
+      d += `Q${f(pts[i].x)},${f(pts[i].y)} ${f(mx)},${f(my)}`;
+    }
+    const l = pts[pts.length - 1];
+    return d + `L${f(l.x)},${f(l.y)}`;
+  }
+
+  function shapeSVG(s, extra = '', w = s.w) {
+    const a = ` stroke-width="${w}"${extra}/>`;
+    switch (s.type) {
+      case 'line': return `<line x1="${f(s.x1)}" y1="${f(s.y1)}" x2="${f(s.x2)}" y2="${f(s.y2)}"${a}`;
+      case 'poly': return `<polyline points="${s.pts.map(p => `${f(p.x)},${f(p.y)}`).join(' ')}"${a}`;
+      case 'circle': return `<circle cx="${f(s.cx)}" cy="${f(s.cy)}" r="${f(s.r)}"${a}`;
+      case 'ellipse': return `<ellipse cx="${f(s.cx)}" cy="${f(s.cy)}" rx="${f(s.rx)}" ry="${f(s.ry)}"${a}`;
+      case 'rect': return `<rect x="${f(s.x)}" y="${f(s.y)}" width="${f(s.w2)}" height="${f(s.h)}"${a}`;
+      case 'curve': return `<path d="M${f(s.x1)},${f(s.y1)}Q${f(s.cx)},${f(s.cy)} ${f(s.x2)},${f(s.y2)}"${a}`;
+      case 'free': return `<path d="${freePath(s.pts)}"${a}`;
+    }
+    return '';
+  }
+
+  const allShapes = () => draft ? [...state.shapes, draft] : state.shapes;
+
+  function segmentMarkup(shapes) {
+    const body = shapes.map(s => shapeSVG(s)).join('');
+    return state.mirror ? body + `<g transform="scale(-1,1)">${body}</g>` : body;
+  }
+
+  function snowflakeMarkup(shapes, clipId) {
+    const seg = segmentMarkup(shapes);
+    const clip = state.clip ? ` clip-path="url(#${clipId})"` : '';
+    let out = '';
+    for (let i = 0; i < 6; i++) out += `<g transform="rotate(${i * 60})"><g${clip}>${seg}</g></g>`;
+    return out;
+  }
+
+  const clipDef = id => `<clipPath id="${id}"><path d="${WEDGE}"/></clipPath>`;
+  const INK = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
+
+  // ---- Rendering
+  function render() {
+    const shapes = allShapes();
+    const body = shapes.map(s => shapeSVG(s)).join('');
+    const ghost = state.mirror ? `<g transform="scale(-1,1)" opacity=".45">${body}</g>` : '';
+    const sel = state.shapes[selected];
+    const hit = (tool === 'select' || tool === 'erase')
+      ? `<g class="hit" fill="none" stroke="transparent" pointer-events="stroke" stroke-linecap="round">${
+          state.shapes.map((s, i) => shapeSVG(s, ` data-i="${i}"`, Math.max(s.w, 16))).join('')}</g>`
+      : '';
+
+    editor.innerHTML =
+      `<defs>${clipDef('clipE')}
+        <pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25,0H0V25" fill="none" stroke="#2a4468" stroke-width=".6"/></pattern>
+      </defs>
+      <path d="${WEDGE}" fill="#0e1d31"/>
+      <path d="${WEDGE}" fill="url(#grid)" stroke="#3d5f8c" stroke-width="1.5"/>
+      <line x1="0" y1="0" x2="0" y2="${-R}" stroke="#3d5f8c" stroke-width="1" stroke-dasharray="6 6"/>
+      ${state.clip ? `<g ${INK} stroke="#f2f8ff" opacity=".18">${body}</g>` : ''}
+      <g ${INK} stroke="#f2f8ff"${state.clip ? ' clip-path="url(#clipE)"' : ''}>${ghost}${body}</g>
+      ${sel ? `<g ${INK} stroke="#5fc3ff">${shapeSVG(sel)}</g>` : ''}
+      ${hit}`;
+
+    preview.innerHTML =
+      `<defs>${clipDef('clipP')}</defs>
+      <g ${INK} stroke="#f2f8ff">${snowflakeMarkup(shapes, 'clipP')}</g>`;
+
+    $('undo').disabled = !undoStack.length;
+    $('redo').disabled = !redoStack.length;
+    $('del').disabled = selected < 0;
+  }
+
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
+  }
+
+  // ---- History
+  function pushHistory() {
+    undoStack.push(JSON.stringify(state.shapes));
+    if (undoStack.length > 200) undoStack.shift();
+    redoStack.length = 0;
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push(JSON.stringify(state.shapes));
+    state.shapes = JSON.parse(undoStack.pop());
+    selected = -1; cancelDraft(); save(); render();
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(JSON.stringify(state.shapes));
+    state.shapes = JSON.parse(redoStack.pop());
+    selected = -1; cancelDraft(); save(); render();
+  }
+  function commit(shape) {
+    pushHistory();
+    state.shapes.push(shape);
+    draft = null; dragging = false; curvePhase = 0;
+    save(); render();
+  }
+  function cancelDraft() { draft = null; dragging = false; curvePhase = 0; }
+  function removeShape(i) {
+    if (i < 0 || i >= state.shapes.length) return;
+    pushHistory();
+    state.shapes.splice(i, 1);
+    selected = -1; save(); render();
+  }
+
+  // ---- Pointer helpers
+  function rawPoint(e) {
+    const m = editor.getScreenCTM().inverse();
+    return { x: e.clientX * m.a + e.clientY * m.c + m.e, y: e.clientX * m.b + e.clientY * m.d + m.f };
+  }
+  function snapTargets() {
+    const t = [{ x: 0, y: 0 }];
+    for (const s of state.shapes) {
+      if (s.type === 'line' || s.type === 'curve') t.push({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 });
+      else if (s.type === 'poly') t.push(...s.pts);
+      else if (s.type === 'free') t.push(s.pts[0], s.pts[s.pts.length - 1]);
+      else if (s.type === 'circle' || s.type === 'ellipse') t.push({ x: s.cx, y: s.cy });
+    }
+    return t;
+  }
+  function point(e) {
+    const p = rawPoint(e);
+    if (!state.snap) return p;
+    let best = null, bd = 10;
+    for (const t of snapTargets()) { const d = dist(p, t); if (d < bd) { bd = d; best = t; } }
+    if (best) return { x: best.x, y: best.y };
+    return { x: Math.round(p.x / 12.5) * 12.5, y: Math.round(p.y / 12.5) * 12.5 };
+  }
+  function constrain(from, p, e) {
+    if (!e.shiftKey) return p;
+    const step = Math.PI / 12, len = dist(from, p);
+    const ang = Math.round(Math.atan2(p.y - from.y, p.x - from.x) / step) * step;
+    return { x: from.x + Math.cos(ang) * len, y: from.y + Math.sin(ang) * len };
+  }
+  function moveShape(s, dx, dy) {
+    switch (s.type) {
+      case 'line': s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; break;
+      case 'curve': s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; s.cx += dx; s.cy += dy; break;
+      case 'poly': case 'free': for (const p of s.pts) { p.x += dx; p.y += dy; } break;
+      case 'circle': case 'ellipse': s.cx += dx; s.cy += dy; break;
+      case 'rect': s.x += dx; s.y += dy; break;
+    }
+  }
+  function finishPoly() {
+    if (!draft || draft.type !== 'poly') return;
+    draft.pts.pop(); // drop the rubber-band point
+    if (draft.pts.length >= 2) commit(draft); else { cancelDraft(); render(); }
+  }
+
+  // ---- Pointer events
+  editor.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const hitIndex = e.target.dataset && e.target.dataset.i !== undefined ? +e.target.dataset.i : -1;
+    editor.setPointerCapture(e.pointerId);
+    const w = state.width;
+
+    if (tool === 'select') {
+      selected = hitIndex;
+      if (hitIndex >= 0) {
+        moveLast = rawPoint(e); moveStarted = false; dragging = true;
+        state.width = state.shapes[hitIndex].w; syncControls();
+      }
+      render(); return;
+    }
+    if (tool === 'erase') { removeShape(hitIndex); return; }
+
+    let p = point(e);
+    if (tool === 'poly') {
+      if (!draft) { draft = { type: 'poly', pts: [p, { ...p }], w }; }
+      else {
+        const n = draft.pts.length;
+        p = constrain(draft.pts[n - 2], p, e);
+        if (dist(p, draft.pts[n - 2]) < 4) { finishPoly(); return; }
+        draft.pts[n - 1] = p; draft.pts.push({ ...p });
+      }
+      render(); return;
+    }
+    if (tool === 'curve' && curvePhase === 1) { commit(draft); return; }
+
+    anchor = p; dragging = true;
+    switch (tool) {
+      case 'line': draft = { type: 'line', x1: p.x, y1: p.y, x2: p.x, y2: p.y, w }; break;
+      case 'curve': draft = { type: 'curve', x1: p.x, y1: p.y, x2: p.x, y2: p.y, cx: p.x, cy: p.y, w }; curvePhase = 0; break;
+      case 'circle': draft = { type: 'circle', cx: p.x, cy: p.y, r: 0, w }; break;
+      case 'ellipse': draft = { type: 'ellipse', cx: p.x, cy: p.y, rx: 0, ry: 0, w }; break;
+      case 'rect': draft = { type: 'rect', x: p.x, y: p.y, w2: 0, h: 0, w }; break;
+      case 'free': { const r = rawPoint(e); draft = { type: 'free', pts: [r], w }; break; }
+    }
+    render();
+  });
+
+  editor.addEventListener('pointermove', e => {
+    if (tool === 'select') {
+      if (!dragging || selected < 0) return;
+      const p = rawPoint(e), dx = p.x - moveLast.x, dy = p.y - moveLast.y;
+      if (!moveStarted) { if (Math.hypot(dx, dy) < 2) return; pushHistory(); moveStarted = true; }
+      moveShape(state.shapes[selected], dx, dy);
+      moveLast = p; render(); return;
+    }
+    if (!draft) return;
+    let p = point(e);
+    if (draft.type === 'poly') {
+      const n = draft.pts.length;
+      draft.pts[n - 1] = constrain(draft.pts[n - 2], p, e);
+    } else if (draft.type === 'curve' && curvePhase === 1) {
+      // Put the control point so the curve passes through the pointer
+      draft.cx = 2 * p.x - (draft.x1 + draft.x2) / 2;
+      draft.cy = 2 * p.y - (draft.y1 + draft.y2) / 2;
+    } else if (dragging) {
+      switch (draft.type) {
+        case 'line': p = constrain(anchor, p, e); draft.x2 = p.x; draft.y2 = p.y; break;
+        case 'curve':
+          p = constrain(anchor, p, e); draft.x2 = p.x; draft.y2 = p.y;
+          draft.cx = (draft.x1 + p.x) / 2; draft.cy = (draft.y1 + p.y) / 2; break;
+        case 'circle': draft.r = dist(anchor, p); break;
+        case 'ellipse':
+          draft.cx = (anchor.x + p.x) / 2; draft.cy = (anchor.y + p.y) / 2;
+          draft.rx = Math.abs(p.x - anchor.x) / 2; draft.ry = Math.abs(p.y - anchor.y) / 2; break;
+        case 'rect':
+          draft.x = Math.min(anchor.x, p.x); draft.y = Math.min(anchor.y, p.y);
+          draft.w2 = Math.abs(p.x - anchor.x); draft.h = Math.abs(p.y - anchor.y); break;
+        case 'free': {
+          const r = rawPoint(e);
+          if (dist(r, draft.pts[draft.pts.length - 1]) > 3) draft.pts.push(r);
+          break;
+        }
+      }
+    } else return;
+    render();
+  });
+
+  function pointerEnd() {
+    if (tool === 'select') {
+      if (dragging && moveStarted) save();
+      dragging = false; return;
+    }
+    if (!dragging || !draft) return;
+    dragging = false;
+    const d = draft;
+    let ok = false;
+    switch (d.type) {
+      case 'line': ok = Math.hypot(d.x2 - d.x1, d.y2 - d.y1) > 2; break;
+      case 'curve':
+        if (Math.hypot(d.x2 - d.x1, d.y2 - d.y1) > 2) { curvePhase = 1; return; }
+        break;
+      case 'circle': ok = d.r > 2; break;
+      case 'ellipse': ok = d.rx > 1 && d.ry > 1; break;
+      case 'rect': ok = d.w2 > 2 && d.h > 2; break;
+      case 'free': ok = d.pts.length > 1; break;
+    }
+    if (ok) commit(d); else { cancelDraft(); render(); }
+  }
+  editor.addEventListener('pointerup', pointerEnd);
+  editor.addEventListener('pointercancel', pointerEnd);
+  editor.addEventListener('dblclick', e => { e.preventDefault(); finishPoly(); });
+
+  // ---- Controls
+  function setTool(t) {
+    if (draft && draft.type === 'poly') finishPoly();
+    cancelDraft();
+    tool = t;
+    if (t !== 'select') selected = -1;
+    for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t);
+    editor.setAttribute('class', 'tool-' + t);
+    $('hint').textContent = HINTS[t];
+    render();
+  }
+  function syncControls() {
+    $('width').value = state.width;
+    $('widthVal').textContent = state.width;
+    for (const k of ['mirror', 'clip', 'snap', 'outline']) $(k).checked = state[k];
+  }
+
+  $('tools').addEventListener('click', e => {
+    const b = e.target.closest('[data-tool]');
+    if (b) setTool(b.dataset.tool);
+  });
+  for (const k of ['mirror', 'clip', 'snap', 'outline']) {
+    $(k).addEventListener('change', e => { state[k] = e.target.checked; save(); render(); });
+  }
+  let widthEditing = false;
+  $('width').addEventListener('input', e => {
+    state.width = +e.target.value;
+    $('widthVal').textContent = state.width;
+    if (selected >= 0) {
+      if (!widthEditing) { pushHistory(); widthEditing = true; }
+      state.shapes[selected].w = state.width;
+    }
+    render();
+  });
+  $('width').addEventListener('change', () => { widthEditing = false; save(); });
+  $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
+  $('del').addEventListener('click', () => removeShape(selected));
+  $('clear').addEventListener('click', () => {
+    if (!state.shapes.length) return;
+    pushHistory(); state.shapes = []; selected = -1; cancelDraft(); save(); render();
+  });
+
+  const KEYS = { v: 'select', l: 'line', p: 'poly', b: 'curve', c: 'circle', e: 'ellipse', r: 'rect', f: 'free', x: 'erase' };
+  window.addEventListener('keydown', e => {
+    if (e.target.matches('input[type="text"], textarea')) return;
+    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey) {
+      if (k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (k === 'y') { e.preventDefault(); redo(); }
+      return;
+    }
+    if (k === 'escape') { cancelDraft(); selected = -1; render(); }
+    else if (k === 'enter') finishPoly();
+    else if (k === 'delete' || k === 'backspace') { if (selected >= 0) { e.preventDefault(); removeShape(selected); } }
+    else if (KEYS[k] && !e.altKey) setTool(KEYS[k]);
+  });
+
+  // ---- Output: print and SVG export (black ink on white)
+  function buildSVG(kind) {
+    const pad = 10;
+    const full = kind === 'full';
+    const vb = full
+      ? `${-R - pad} ${-R - pad} ${2 * (R + pad)} ${2 * (R + pad)}`
+      : `${-HX - pad} ${-R - pad} ${2 * (HX + pad)} ${R + 2 * pad}`;
+    const size = full ? 'width="200mm" height="200mm"' : 'width="100mm" height="100mm"';
+    const clip = state.clip ? ' clip-path="url(#segment-clip)"' : '';
+    const ink = full
+      ? snowflakeMarkup(state.shapes, 'segment-clip')
+      : `<g${clip}>${segmentMarkup(state.shapes)}</g>`;
+    const outline = !full && state.outline
+      ? `<path d="${WEDGE}" fill="none" stroke="#888" stroke-width="1" stroke-dasharray="8 6"/>` : '';
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" ${size}>` +
+      (state.clip ? `<defs>${clipDef('segment-clip')}</defs>` : '') +
+      outline +
+      `<g ${INK} stroke="#000">${ink}</g></svg>`;
+  }
+
+  function printSVG(kind) {
+    $('print-area').innerHTML = buildSVG(kind).replace(/ width="\d+mm" height="\d+mm"/, '');
+    window.print();
+  }
+  window.addEventListener('afterprint', () => { $('print-area').innerHTML = ''; });
+
+  function downloadSVG(kind) {
+    const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + buildSVG(kind)], { type: 'image/svg+xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = kind === 'full' ? 'snowflake.svg' : 'snowflake-segment.svg';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  $('printSeg').addEventListener('click', () => printSVG('segment'));
+  $('printFull').addEventListener('click', () => printSVG('full'));
+  $('svgSeg').addEventListener('click', () => downloadSVG('segment'));
+  $('svgFull').addEventListener('click', () => downloadSVG('full'));
+
+  syncControls();
+  setTool('line');
+})();
+</script>
+</body>
+</html>
