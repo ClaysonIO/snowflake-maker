@@ -173,6 +173,10 @@
   .design .open small { color: var(--muted); font-size: 12px; }
   .design .trash { position: absolute; top: 4px; right: 4px; padding: 4px; background: none; border-color: transparent; color: var(--muted); }
   .design .trash:hover { color: var(--danger); border-color: var(--danger); }
+  #swatches { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; }
+  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+  .pal { display: flex; flex-wrap: wrap; gap: 6px; }
   #toast {
     position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 50;
     padding: 9px 16px; border-radius: 8px; background: var(--text); color: #04121f; font-weight: 600;
@@ -216,6 +220,7 @@
     <button role="menuitem" data-act="export">Export… <kbd>Ctrl+E</kbd></button>
     <button role="menuitem" data-act="print">Print… <kbd>Ctrl+P</kbd></button>
     <hr>
+    <button role="menuitem" data-act="settings">Settings…</button>
     <button role="menuitem" data-act="help">How it works</button>
   </div>
   <input type="file" id="fileInput" accept=".json,application/json" hidden>
@@ -254,7 +259,9 @@
       <label class="opt" title="Which wedge your strokes go on. You can also click a wedge on the unfolded snowflake">Draw on
         <select id="drawWedge"></select></label>
       <label class="opt" id="mirrorOpt" title="Flip the drawing on every other wedge, like a kaleidoscope"><input type="checkbox" id="drawMirror"> Mirror alternate wedges</label>
-      <label class="opt" title="Pen colour">Colour <input type="color" id="penColor"></label>
+      <label class="opt" id="penColorOpt" title="Pen colour">Colour <input type="color" id="penColor"></label>
+      <span class="opt" id="swatchOpt" title="Pen colour. Change the set of colours in Menu, Settings" hidden>Colour
+        <span id="swatches" role="group" aria-label="Pen colour"></span></span>
       <label class="opt" title="Pen thickness">Thickness
         <input type="range" id="penW" min="1" max="30" step="1"><span id="penWVal"></span></label>
     </div>
@@ -284,6 +291,8 @@
     <div class="pane-head">
       <span class="pane-title">Unfolded snowflake</span>
       <div class="spacer"></div>
+      <label class="opt" title="Show where the paper is folded as dashed lines. When ticked they are also printed on the finished snowflake; the fold-and-cut sheet always has them"><input type="checkbox" id="foldLines"> Fold lines</label>
+      <label class="opt" title="Turn the snowflake so its folds run straight up and across the page, instead of at an angle. Easier to fold and line up"><input type="checkbox" id="square"> Square to page</label>
       <label class="opt" title="The sheet the snowflake is cut from. The snowflake is as wide as the short side">Paper
         <select id="paper"></select></label>
       <span id="customSize" hidden>
@@ -334,6 +343,9 @@
     snap: false, width: 14,
     penColor: '#d6336c', penW: 6, drawN: 6, drawWedge: 'all', drawMirror: true,
     mode: 'cut',
+    // colorCount 0 means any colour; otherwise the pen is limited to that many palette colours
+    colorCount: 0, palette: ['#d6336c', '#1c7ed6', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#e03131', '#212529'],
+    foldLines: false, square: false,
   };
 
   // Everything read back from storage or a file goes through here, so only
@@ -403,6 +415,10 @@
       if (num(saved.penW) >= 1) state.penW = Math.min(30, num(saved.penW));
       if (Number.isInteger(saved.drawWedge) && saved.drawWedge >= 0 && saved.drawWedge < state.drawN) state.drawWedge = saved.drawWedge;
       if (saved.mode === 'draw') state.mode = 'draw';
+      if (Array.isArray(saved.palette)) state.palette = state.palette.map((c, i) => saved.palette[i] ? cleanColor(saved.palette[i]) : c);
+      state.colorCount = Math.min(state.palette.length, Math.max(0, Math.round(num(saved.colorCount))));
+      state.foldLines = !!saved.foldLines;
+      state.square = !!saved.square;
     }
   } catch {}
 
@@ -455,6 +471,16 @@
     const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
   }
+
+  // Unfolded, the snowflake has a point straight up and its folds at an angle.
+  // "Square to page" turns it half a wedge so the folds line up with the page.
+  const turn = () => state.square ? state.fold / 2 : 0;
+  const turned = markup => turn() && markup ? `<g transform="rotate(${turn()})">${markup}</g>` : markup;
+  const colors = () => state.palette.slice(0, state.colorCount);
+  function fitPenColor() {
+    if (state.colorCount && !colors().includes(state.penColor)) state.penColor = state.palette[0];
+  }
+  fitPenColor();
 
   let mode = state.mode;
   const lastTool = { cut: 'poly', draw: 'pen' };
@@ -701,7 +727,11 @@
     const l = pts[pts.length - 1];
     return d + `L${P(l.x, l.y)}`;
   }
-  function strokeMarkup(d, i) {
+  // A stroke drawn on a single wedge is clipped to it, so it never spills onto
+  // its neighbours. wedgeKey names the clip for the wedge a stroke belongs to.
+  const wedgeKey = d => !d.all && d.n > 1 ? `w${d.n}a${Math.round(mod(d.axis, 360) * 100)}` : '';
+  const wedgeClip = (d, pre) => `<clipPath id="${pre}-${wedgeKey(d)}"><path d="${sector(360 / d.n)}" transform="rotate(${f(d.axis)})"/></clipPath>`;
+  function strokeMarkup(d, i, pre) {
     const dd = openPath(d.pts);
     let p = `<path d="${dd}"/>`;
     // A wider invisible copy makes thin lines easy to click when erasing
@@ -713,7 +743,8 @@
       for (let k = 0; k < d.n; k++)
         body += `<g transform="rotate(${f(k * 360 / d.n)})${d.mirror && k % 2 ? flip : ''}">${p}</g>`;
     }
-    return `<g${i >= 0 ? ` data-d="${i}"` : ''} fill="none" stroke="${d.color}" stroke-width="${f(d.w)}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+    const clip = wedgeKey(d) ? ` clip-path="url(#${pre}-${wedgeKey(d)})"` : '';
+    return `<g${i >= 0 ? ` data-d="${i}"` : ''}${clip} fill="none" stroke="${d.color}" stroke-width="${f(d.w)}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
   }
 
   // Unfolded snowflake: the wedge repeated around the centre, every other copy
@@ -731,12 +762,15 @@
       return o;
     };
     const inked = live || drawings.length;
-    return `<defs><mask id="${maskId}" ${box}><path d="${w}" fill="#fff" stroke="#fff" stroke-width="2"/>` +
+    // The stroke being drawn needs the clip for the wedge in use before it starts
+    const now = { all: drawAll(), n: state.drawN, axis: wedgeAxis(homeWedge()) };
+    const clips = new Map((live ? [...drawings, now] : drawings).filter(wedgeKey).map(d => [wedgeKey(d), wedgeClip(d, maskId)]));
+    return `<defs>${[...clips.values()].join('')}<mask id="${maskId}" ${box}><path d="${w}" fill="#fff" stroke="#fff" stroke-width="2"/>` +
       `${cuts(shapes, '#000')}${trimMarkup(shapes, '#000')}</mask>` +
       (inked ? `<mask id="${maskId}-all" ${box}>${copies('#fff')}</mask>` : '') + '</defs>' +
       copies(paper) +
-      (inked ? `<g mask="url(#${maskId}-all)">${drawings.map(strokeMarkup).join('')}` +
-        (live ? `<g id="${maskId}-draft">${penDraft ? strokeMarkup(penDraft, -1) : ''}</g>` : '') + '</g>' : '');
+      (inked ? `<g mask="url(#${maskId}-all)">${drawings.map((d, i) => strokeMarkup(d, i, maskId)).join('')}` +
+        (live ? `<g id="${maskId}-draft">${penDraft ? strokeMarkup(penDraft, -1, maskId) : ''}</g>` : '') + '</g>' : '');
   }
 
   // ---- Rendering
@@ -786,6 +820,7 @@
       `stroke="#8fa9c6" stroke-width="2" stroke-dasharray="10 7"/>`;
     if (mode === 'draw') {
       const all = state.drawWedge === 'all';
+      o += `<g transform="rotate(${turn()})">`;
       if (n > 1) {
         o += `<g stroke="${all ? ACCENT : '#6f8fb8'}" stroke-width="${all ? 2 : 1.2}" stroke-opacity="${all ? .8 : .7}">`;
         for (let j = 0; j < n; j++) o += `<line x1="0" y1="0" x2="0" y2="${-R}" transform="rotate(${f(wedgeAxis(j) - A / 2)})"/>`;
@@ -793,6 +828,7 @@
       }
       o += all ? `<circle r="${R}" stroke="${ACCENT}" stroke-width="2" stroke-opacity=".8"/>`
         : `<path d="${sector(A)}" transform="rotate(${f(wedgeAxis(homeWedge()))})" fill="${ACCENT}" fill-opacity=".12" stroke="${ACCENT}" stroke-width="3" stroke-linejoin="round"/>`;
+      o += '</g>';
     }
     return o + '</g>';
   }
@@ -803,7 +839,9 @@
     editor.setAttribute('viewBox', sectorBox(mode === 'cut' ? state.fold : drawA()));
     editor.innerHTML = mode === 'cut' ? cutMarkup(shapes) : drawMarkup(shapes);
     preview.setAttribute('viewBox', `${f(-pg.w / 2 - 30)} ${f(-pg.h / 2 - 30)} ${f(pg.w + 60)} ${f(pg.h + 60)}`);
-    preview.innerHTML = pageMarkup() + snowflakeMarkup(shapes, 'maskP', PAPER, state.drawings, true) + overlayMarkup();
+    preview.innerHTML = pageMarkup() + turned(snowflakeMarkup(shapes, 'maskP', PAPER, state.drawings, true) +
+      (state.foldLines ? `<g stroke="#4f79ad" stroke-width="2.5" stroke-dasharray="12 9" pointer-events="none">${foldLines()}</g>` : '')) +
+      overlayMarkup();
     hitStrokes = false;
 
     $('undo').disabled = !undoStack.length;
@@ -813,8 +851,10 @@
   }
   // While a pen stroke is in progress only the stroke itself is redrawn
   function renderPenDraft() {
-    const m = penDraft ? strokeMarkup(penDraft, -1) : '';
-    for (const id of ['maskD-draft', 'maskP-draft']) { const g = $(id); if (g) g.innerHTML = m; }
+    for (const pre of ['maskD', 'maskP']) {
+      const g = $(pre + '-draft');
+      if (g) g.innerHTML = penDraft ? strokeMarkup(penDraft, -1, pre) : '';
+    }
   }
 
   function save() {
@@ -1091,7 +1131,7 @@
     if (tool === 'erase' && removeStroke(e.target)) return;
     const p = rawPoint(e, preview);
     if (state.drawN < 2 || Math.hypot(p.x, p.y) > R + 10) return;
-    const A = drawA(), ang = Math.atan2(p.x, -p.y) * 180 / Math.PI;
+    const A = drawA(), ang = Math.atan2(p.x, -p.y) * 180 / Math.PI - turn();
     state.drawWedge = Math.floor(mod(ang - (wedgeAxis(0) - A / 2), 360) / A) % state.drawN;
     syncControls(); save(); render();
   });
@@ -1134,6 +1174,14 @@
     $('snap').checked = state.snap;
     $('docName').textContent = state.name || 'Untitled';
     $('penColor').value = state.penColor;
+    $('penColorOpt').hidden = state.colorCount > 0;
+    $('swatchOpt').hidden = !state.colorCount;
+    $('swatches').replaceChildren(...colors().map((c, i) => h('button', {
+      type: 'button', class: 'swatch', 'data-color': c, style: `background:${c}`,
+      'aria-label': `Colour ${i + 1}`, 'aria-pressed': String(c === state.penColor),
+    })));
+    $('foldLines').checked = state.foldLines;
+    $('square').checked = state.square;
     $('penW').value = state.penW;
     $('penWVal').textContent = state.penW;
 
@@ -1205,6 +1253,12 @@
   });
 
   $('penColor').addEventListener('input', e => { state.penColor = cleanColor(e.target.value); save(); });
+  $('swatches').addEventListener('click', e => {
+    const b = e.target.closest('[data-color]');
+    if (b) { state.penColor = b.dataset.color; syncControls(); save(); }
+  });
+  $('foldLines').addEventListener('change', e => { state.foldLines = e.target.checked; save(); render(); });
+  $('square').addEventListener('change', e => { state.square = e.target.checked; save(); render(); });
   $('penW').addEventListener('input', e => { state.penW = +e.target.value; $('penWVal').textContent = state.penW; save(); });
   $('drawN').addEventListener('change', e => {
     state.drawN = cleanN(e.target.value); state.drawWedge = 'all';
@@ -1284,6 +1338,44 @@
     title, content: para(msg),
     buttons: [{ label: 'Cancel', value: null }, { label: ok, value: true, kind: danger ? 'danger' : 'primary' }],
   });
+  // Changing a palette colour also recolours the lines already drawn with it
+  function setPaletteColor(i, c) {
+    const old = state.palette[i];
+    if (c === old) return;
+    if (state.drawings.some(d => d.color === old)) {
+      pushHistory();
+      for (const d of state.drawings) if (d.color === old) d.color = c;
+    }
+    state.palette[i] = c;
+    if (state.penColor === old) state.penColor = c;
+    syncControls(); save(); render();
+  }
+  function settingsDialog() {
+    const count = h('select', null, h('option', { value: 0 }, 'Any colour'),
+      state.palette.map((_, i) => h('option', { value: i + 1 }, i ? `${i + 1} colours` : '1 colour')));
+    count.value = state.colorCount;
+    const row = h('div', { class: 'pal' }), note = h('p');
+    const draw = () => {
+      row.replaceChildren(...colors().map((c, i) => h('input', {
+        type: 'color', value: c, title: `Colour ${i + 1}`,
+        onchange: e => setPaletteColor(i, cleanColor(e.target.value)),
+      })));
+      row.hidden = !state.colorCount;
+      note.textContent = state.colorCount
+        ? 'The pen is limited to these colours. Click one to change it; lines already drawn in it change too.'
+        : 'The pen can use any colour. Pick a number to limit it to a fixed set, for example the markers you have.';
+    };
+    count.addEventListener('change', () => {
+      state.colorCount = +count.value;
+      fitPenColor(); draw(); syncControls(); save();
+    });
+    draw();
+    return dialog({
+      title: 'Settings',
+      content: [h('label', { class: 'field' }, 'Number of pen colours', count), row, note],
+      buttons: [{ label: 'Done', value: true, kind: 'primary' }],
+    });
+  }
   let toastTimer;
   function toast(text) {
     $('toast').textContent = text;
@@ -1378,7 +1470,7 @@
   // A picture of a saved design, drawn by borrowing the current state for a moment
   function thumbnail(d) {
     const keep = JSON.stringify(state);
-    try { applyDesign(d); return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildSVG('full')); }
+    try { applyDesign(d); return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(buildSVG('full', true)); }
     catch { return ''; }
     finally { Object.assign(state, JSON.parse(keep)); }
   }
@@ -1443,7 +1535,7 @@
     { value: 'segment', label: 'Cutting template', note: 'The folded wedge at true size with the parts to cut away shaded. Lay it on paper you have already folded.' },
     { value: 'full', label: 'Finished snowflake', note: 'What the snowflake looks like once it is cut and unfolded.' },
   ];
-  function buildSVG(kind) {
+  function buildSVG(kind, plain = false) {
     const pad = 10, mmPerUnit = sizeMM() / (2 * R), w = wedge();
     const mm = n => f(n * mmPerUnit) + 'mm';
     const head = (x, y, vw, vh) =>
@@ -1451,7 +1543,8 @@
 
     if (kind === 'full') {
       return head(-R - pad, -R - pad, 2 * (R + pad), 2 * (R + pad)) +
-        snowflakeMarkup(state.shapes, 'snowflake-mask', '#c9d6e6', state.drawings) + '</svg>';
+        turned(snowflakeMarkup(state.shapes, 'snowflake-mask', '#c9d6e6', state.drawings) +
+          (state.foldLines && !plain ? `<g stroke="#5d6875" stroke-width="1.2" stroke-dasharray="8 6">${foldLines()}</g>` : '')) + '</svg>';
     }
     if (kind === 'sheet') {
       // The whole sheet before folding: everything to cut away is shaded,
@@ -1460,8 +1553,8 @@
       return head(-pg.w / 2, -pg.h / 2, pg.w, pg.h) +
         `<rect x="${f(-pg.w / 2)}" y="${f(-pg.h / 2)}" width="${f(pg.w)}" height="${f(pg.h)}" fill="#fff"/>` +
         `<circle r="${R}" fill="#b9c0c9"/>` +
-        snowflakeMarkup(state.shapes, 'sheet-mask', '#fff', state.drawings) +
-        `<g stroke="#6b7480" stroke-width="1" stroke-dasharray="8 6">${foldLines()}</g>` +
+        turned(snowflakeMarkup(state.shapes, 'sheet-mask', '#fff', state.drawings) +
+          `<g stroke="#6b7480" stroke-width="1" stroke-dasharray="8 6">${foldLines()}</g>`) +
         `<circle r="${R}" fill="none" stroke="#000" stroke-width="1.5"/>` +
         (room ? `<text x="0" y="${R + 28}" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#000">Fold on the dashed lines, then cut away the shaded areas and everything outside the circle</text>` : '') +
         '</svg>';
@@ -1561,7 +1654,7 @@
   // ---- Menu
   const ACTIONS = {
     new: newDesign, open: openDialog, save: saveDesign, saveAs, delete: deleteDesign,
-    import: importFile, export: exportDialog, print: printDialog, help: helpDialog,
+    import: importFile, export: exportDialog, print: printDialog, settings: settingsDialog, help: helpDialog,
   };
   const menu = $('menu'), menuBtn = $('menuBtn');
   function toggleMenu(open = menu.hidden) {
