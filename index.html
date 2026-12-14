@@ -191,6 +191,12 @@
     .pane svg.canvas { aspect-ratio: 1; flex: none; }
     .work svg.canvas { flex: 1; }
   }
+  /* Full page: the drawing panel takes over the whole window */
+  body.full { height: 100dvh; }
+  body.full header, body.full main > .pane:not(#workPane) { display: none; }
+  body.full main { grid-template-columns: 1fr; padding: 0; }
+  body.full #workPane { border: 0; border-radius: 0; }
+  body.full .work svg.canvas { aspect-ratio: auto; }
   @media print {
     html, body { height: auto; background: #fff; }
     body { display: block; }
@@ -227,7 +233,7 @@
 </header>
 
 <main>
-  <section class="pane">
+  <section class="pane" id="workPane">
     <div class="pane-head">
       <div class="seg" id="modes">
         <button data-mode="cut" title="Cut: draw the shapes to cut out of the folded paper"><svg viewBox="0 0 16 16"><circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M5.7 5.7L14 12M5.7 10.3L14 4"/></svg>Cut</button>
@@ -241,6 +247,7 @@
         <button id="del" title="Delete the selected cut (Delete)">Delete</button>
         <button id="clear"></button>
       </div>
+      <button id="full" aria-pressed="false" title="Full page: fill the whole screen with this panel (Esc to leave)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>Full page</button>
     </div>
 
     <div class="options" id="cutOpts">
@@ -1291,6 +1298,22 @@
     syncControls(); save(); render();
   });
 
+  // ---- Full page: the working panel fills the window, and the screen where the browser allows
+  const isFull = () => document.body.classList.contains('full');
+  function setFull(on) {
+    document.body.classList.toggle('full', on);
+    $('full').setAttribute('aria-pressed', on);
+    const root = document.documentElement;
+    try {
+      if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {});
+      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } catch {}
+    render(); // handle sizes depend on the size of the canvas
+  }
+  $('full').addEventListener('click', () => setFull(!isFull()));
+  // Leaving the browser's full screen (Esc, a swipe) leaves full page too
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFull()) setFull(false); });
+
   // ---- Dialogs
   function h(tag, props, ...kids) {
     const el = document.createElement(tag);
@@ -1702,7 +1725,10 @@
       return;
     }
     if (e.altKey) return;
-    if (k === 'escape') { cancelDraft(); selected = -1; render(); }
+    if (k === 'escape') {
+      if (!draft && !penDraft && selected < 0 && isFull()) setFull(false);
+      else { cancelDraft(); selected = -1; render(); }
+    }
     else if (k === 'enter') finishPoly();
     else if (k === 'delete' || k === 'backspace') { if (selected >= 0) { e.preventDefault(); removeShape(selected); } }
     else if (k === 'x') setTool('erase');
