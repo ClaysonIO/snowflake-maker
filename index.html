@@ -124,7 +124,10 @@
   .rail button { width: 38px; height: 38px; padding: 0; justify-content: center; }
   .rail button svg { width: 18px; height: 18px; }
   .rail hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 2px 0; }
-  .pane svg.canvas { flex: 1; min-height: 0; min-width: 0; width: 100%; display: block; }
+  .stage { flex: 1; min-height: 0; min-width: 0; position: relative; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* The stroke being drawn lives on its own layer so the snowflake under it is not repainted */
+  .stage svg.ink { pointer-events: none; will-change: transform; }
   .hint { padding: 7px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; min-height: 33px; }
   .hint b { color: var(--text); font-weight: 600; }
   #editor { touch-action: none; cursor: crosshair; user-select: none; }
@@ -188,15 +191,15 @@
   @media (max-width: 800px) {
     body { height: auto; }
     main { grid-template-columns: 1fr; }
-    .pane svg.canvas { aspect-ratio: 1; flex: none; }
-    .work svg.canvas { flex: 1; }
+    .stage { aspect-ratio: 1; flex: none; }
+    .work .stage { flex: 1; }
   }
   /* Full page: the drawing panel takes over the whole window */
   body.full { height: 100dvh; }
   body.full header, body.full main > .pane:not(#workPane) { display: none; }
   body.full main { grid-template-columns: 1fr; padding: 0; }
   body.full #workPane { border: 0; border-radius: 0; }
-  body.full .work svg.canvas { aspect-ratio: auto; }
+  body.full .work .stage { aspect-ratio: auto; }
   @media print {
     html, body { height: auto; background: #fff; }
     body { display: block; }
@@ -289,7 +292,7 @@
         <hr>
         <button data-tool="erase" data-name="Erase" data-key="X"><svg viewBox="0 0 16 16"><path d="M6 13l-3.5-3.5 7-7 4 4L7 13zM6 13h8"/></svg></button>
       </div>
-      <svg class="canvas" id="editor" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="stage"><svg class="canvas" id="editor" preserveAspectRatio="xMidYMid meet"></svg><svg class="ink" id="editorInk" preserveAspectRatio="xMidYMid meet"></svg></div>
     </div>
     <div class="hint" id="hint"></div>
   </section>
@@ -308,7 +311,7 @@
         <select id="unit" title="Units"><option value="in">in</option><option value="mm">mm</option></select>
       </span>
     </div>
-    <svg class="canvas" id="preview" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="stage"><svg class="canvas" id="preview" preserveAspectRatio="xMidYMid meet"></svg><svg class="ink" id="previewInk" preserveAspectRatio="xMidYMid meet"></svg></div>
     <div class="hint" id="paperInfo"></div>
   </section>
 </main>
@@ -757,7 +760,7 @@
   // Unfolded snowflake: the wedge repeated around the centre, every other copy
   // mirrored (that is what unfolding does). A mask punches out the cuts, and a
   // second mask of the whole snowflake keeps the drawings on the paper.
-  // "live" leaves an empty group for the stroke being drawn.
+  // "live" leaves an empty group marking where finished strokes are added.
   const copyTransform = k => `rotate(${k * state.fold})${k % 2 ? ' scale(-1,1)' : ''}`;
   function snowflakeMarkup(shapes, maskId, paper, drawings = [], live = false) {
     const w = wedge(), n = 360 / state.fold;
@@ -777,7 +780,7 @@
       (inked ? `<mask id="${maskId}-all" ${box}>${copies('#fff')}</mask>` : '') + '</defs>' +
       copies(paper) +
       (inked ? `<g mask="url(#${maskId}-all)">${drawings.map((d, i) => strokeMarkup(d, i, maskId)).join('')}` +
-        (live ? `<g id="${maskId}-draft">${penDraft ? strokeMarkup(penDraft, -1, maskId) : ''}</g>` : '') + '</g>' : '');
+        (live ? `<g id="${maskId}-draft"></g>` : '') + '</g>' : '');
   }
 
   // ---- Rendering
@@ -840,12 +843,22 @@
     return o + '</g>';
   }
 
+  let renderQueued = 0;
+  // For pointer moves: redraw at most once per frame however fast the events arrive
+  function renderSoon() {
+    if (!renderQueued) renderQueued = requestAnimationFrame(render);
+  }
   function render() {
+    cancelAnimationFrame(renderQueued); renderQueued = 0;
     const shapes = allShapes(), pg = pageUnits();
     hitStrokes = mode === 'draw' && tool === 'erase';
-    editor.setAttribute('viewBox', sectorBox(mode === 'cut' ? state.fold : drawA()));
+    const eb = sectorBox(mode === 'cut' ? state.fold : drawA());
+    const pb = `${f(-pg.w / 2 - 30)} ${f(-pg.h / 2 - 30)} ${f(pg.w + 60)} ${f(pg.h + 60)}`;
+    $('editorInk').setAttribute('viewBox', eb);
+    $('previewInk').setAttribute('viewBox', pb);
+    editor.setAttribute('viewBox', eb);
     editor.innerHTML = mode === 'cut' ? cutMarkup(shapes) : drawMarkup(shapes);
-    preview.setAttribute('viewBox', `${f(-pg.w / 2 - 30)} ${f(-pg.h / 2 - 30)} ${f(pg.w + 60)} ${f(pg.h + 60)}`);
+    preview.setAttribute('viewBox', pb);
     preview.innerHTML = pageMarkup() + turned(snowflakeMarkup(shapes, 'maskP', PAPER, state.drawings, true) +
       (state.foldLines ? `<g stroke="#4f79ad" stroke-width="2.5" stroke-dasharray="12 9" pointer-events="none">${foldLines()}</g>` : '')) +
       overlayMarkup();
@@ -856,18 +869,51 @@
     $('del').disabled = mode !== 'cut' || selected < 0;
     $('clear').disabled = !(mode === 'cut' ? state.shapes : state.drawings).length;
   }
-  // While a pen stroke is in progress only the stroke itself is redrawn
-  function renderPenDraft() {
+  // While a pen stroke is in progress it is drawn on the ink layers, which sit
+  // over the two pictures. Nothing underneath is touched until the pen lifts,
+  // so drawing keeps up with the pen however detailed the snowflake is.
+  let inkPaths = [], inkQueued = 0;
+  function inkStart() {
+    const d = penDraft, ax = wedgeAxis(homeWedge());
+    const own = pre => wedgeKey(d) ? wedgeClip(d, pre) : '';
+    $('editorInk').innerHTML = `<defs>${own('inkE')}<clipPath id="inkE"><path d="${sector(drawA())}"/></clipPath></defs>` +
+      `<g clip-path="url(#inkE)"><g class="live" transform="rotate(${f(-ax)})">${strokeMarkup(d, -1, 'inkE')}</g></g>`;
+    $('previewInk').innerHTML = `<defs>${own('inkP')}<clipPath id="inkP"><circle r="${R}"/></clipPath></defs>` +
+      `<g clip-path="url(#inkP)"><g class="live" transform="rotate(${turn()})">${strokeMarkup(d, -1, 'inkP')}</g></g>`;
+    inkPaths = [...document.querySelectorAll('.ink .live path')];
+  }
+  function inkDraw() {
+    cancelAnimationFrame(inkQueued); inkQueued = 0;
+    if (!penDraft) return;
+    const d = openPath(penDraft.pts);
+    for (const p of inkPaths) p.setAttribute('d', d);
+  }
+  function inkSoon() { if (!inkQueued) inkQueued = requestAnimationFrame(inkDraw); }
+  function inkClear() {
+    cancelAnimationFrame(inkQueued); inkQueued = 0;
+    if (!inkPaths.length) return;
+    inkPaths = [];
+    $('editorInk').innerHTML = $('previewInk').innerHTML = '';
+  }
+  // Add one finished stroke to both pictures without rebuilding them
+  function addStroke(d, i) {
     for (const pre of ['maskD', 'maskP']) {
       const g = $(pre + '-draft');
-      if (g) g.innerHTML = penDraft ? strokeMarkup(penDraft, -1, pre) : '';
+      if (g) g.insertAdjacentHTML('beforebegin', strokeMarkup(d, i, pre));
     }
+    $('undo').disabled = false; $('redo').disabled = true; $('clear').disabled = false;
   }
 
+  let saveQueued = 0;
   function save() {
+    clearTimeout(saveQueued); saveQueued = 0;
     state.mode = mode;
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
   }
+
+  // Writing the whole design to storage is put off until the pen has been idle a moment
+  function saveSoon() { clearTimeout(saveQueued); saveQueued = setTimeout(save, 400); }
+  window.addEventListener('pagehide', () => { if (saveQueued) save(); });
 
   // ---- History
   const snapshot = () => JSON.stringify({ shapes: state.shapes, drawings: state.drawings });
@@ -895,7 +941,7 @@
     draft = null; dragging = false; curvePhase = 0;
     save(); render();
   }
-  function cancelDraft() { draft = null; penDraft = null; dragging = false; curvePhase = 0; }
+  function cancelDraft() { draft = null; penDraft = null; inkClear(); dragging = false; curvePhase = 0; }
   function removeShape(i) {
     if (i < 0 || i >= state.shapes.length) return;
     pushHistory();
@@ -965,27 +1011,37 @@
       pts: [toSheet(p)], color: state.penColor, w: state.penW,
       n: state.drawN, all: drawAll(), mirror: drawAll() && state.drawMirror, axis: wedgeAxis(homeWedge()),
     };
-    renderPenDraft();
+    inkStart();
   }
   function penMove(e) {
     if (!penDraft) return;
     if (tool === 'stroke') penDraft.pts[1] = toSheet(constrain(anchor, rawPoint(e), e));
     else {
-      const p = toSheet(rawPoint(e));
-      if (dist(p, penDraft.pts[penDraft.pts.length - 1]) <= 2) return;
-      penDraft.pts.push(p);
+      // Take every sample the pen reported since the last event, not just the latest
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      const m = editor.getScreenCTM().inverse(), ax = wedgeAxis(homeWedge());
+      let added = false;
+      for (const ev of evs.length ? evs : [e]) {
+        const q = rot({ x: ev.clientX * m.a + ev.clientY * m.c + m.e, y: ev.clientX * m.b + ev.clientY * m.d + m.f }, ax);
+        const p = { x: f(q.x), y: f(q.y) };
+        if (dist(p, penDraft.pts[penDraft.pts.length - 1]) <= 2) continue;
+        penDraft.pts.push(p); added = true;
+      }
+      if (!added) return;
     }
-    renderPenDraft();
+    inkSoon();
   }
   function penEnd() {
     if (!penDraft) return;
     const d = penDraft;
     penDraft = null;
-    if (tool === 'stroke' && (d.pts.length < 2 || dist(d.pts[0], d.pts[1]) < 2)) { render(); return; }
+    if (tool === 'stroke' && (d.pts.length < 2 || dist(d.pts[0], d.pts[1]) < 2)) { inkClear(); return; }
     d.pts = simplify(d.pts, 1.2);
     pushHistory();
     state.drawings.push(d);
-    save(); render();
+    addStroke(d, state.drawings.length - 1);
+    inkClear();
+    saveSoon();
   }
 
   // ---- Pointer events
@@ -1067,12 +1123,12 @@
       if (activeHandle) {
         if (!moveStarted) { pushHistory(); moveStarted = true; }
         applyHandle(state.shapes[selected], activeHandle, point(e, state.shapes[selected]));
-        render(); return;
+        renderSoon(); return;
       }
       const p = rawPoint(e), dx = p.x - moveLast.x, dy = p.y - moveLast.y;
       if (!moveStarted) { if (Math.hypot(dx, dy) < 2) return; pushHistory(); moveStarted = true; }
       moveShape(state.shapes[selected], dx, dy);
-      moveLast = p; render(); return;
+      moveLast = p; renderSoon(); return;
     }
     if (!draft) return;
     let p = point(e);
@@ -1103,7 +1159,7 @@
         }
       }
     } else return;
-    render();
+    renderSoon();
   });
 
   function pointerEnd() {
