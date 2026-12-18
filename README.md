@@ -6,7 +6,7 @@ It runs entirely in the browser. There is no account, no server and no build ste
 
 ## What it does
 
-- **Cut.** Draw the shapes to cut out of the folded paper: polygons, freehand shapes, circles, ellipses, rectangles and straight or curved slots. The unfolded snowflake updates with every cut, and paper that a cut separates from the middle falls away automatically.
+- **Cut.** Draw the shapes to cut out of the folded paper: polyline slots (the default tool: click each corner of a zigzag cut), polygons, freehand shapes, circles, ellipses, rectangles and straight or curved slots. The unfolded snowflake updates with every cut, and paper that a cut separates from the middle falls away automatically.
 - **Draw.** Decorate the snowflake with a pen. Strokes repeat around the snowflake like a kaleidoscope, or stay on a single wedge. Drawings are printed, not cut.
 - **Kid mode.** Locks the screen down to a pen, an eraser, colour swatches, three pen sizes and undo, all with big buttons. See below.
 - **Print and export.** At true size for Letter, Legal, Tabloid, A5, A4, A3, origami squares or a custom sheet:
@@ -18,7 +18,7 @@ It runs entirely in the browser. There is no account, no server and no build ste
 
 ## Using it
 
-1. **Fold.** Choose a 60° wedge (6 layers) or a 30° wedge (12 layers).
+1. **Fold.** Choose a 30° wedge (12 layers, the default) or a 60° wedge (6 layers).
 2. **Cut.** In Cut mode, draw the shapes to remove from the folded paper.
 3. **Draw.** In Draw mode, choose how many wedges the drawing repeats over and decorate. Limit the pen to the markers you actually own in Menu → Settings.
 4. **Print.** Menu → Print. Keep the scale at 100% in the print window, fold on the dashed lines, and cut away the shaded areas.

@@ -188,11 +188,11 @@
   .pop.list button { background: none; border-color: transparent; justify-content: flex-start; padding: 7px 10px; }
   .pop.list button[aria-pressed="true"] { background: var(--accent); }
   .pop.list button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--panel); border-color: transparent; }
-  #tools button, #sizes button { width: 38px; height: 38px; padding: 0; justify-content: center; background: var(--panel); }
-  #tools button[aria-pressed="true"], #sizes button[aria-pressed="true"] { background: var(--accent); }
+  #tools button, #sizes button, #cutSizes button { width: 38px; height: 38px; padding: 0; justify-content: center; background: var(--panel); }
+  #tools button[aria-pressed="true"], #sizes button[aria-pressed="true"], #cutSizes button[aria-pressed="true"] { background: var(--accent); }
   #tools button svg { width: 18px; height: 18px; }
   #tools hr { border: 0; border-left: 1px solid var(--line); height: 24px; margin: 0 4px; }
-  #sizes { display: inline-flex; gap: 6px; }
+  #sizes, #cutSizes { display: inline-flex; gap: 6px; }
   .colours { display: inline-flex; align-items: center; gap: 8px; }
   #paperInfo { border: 0; padding: 0; min-height: 0; white-space: normal; }
   .stage { flex: 1; min-height: 0; min-width: 0; position: relative; }
@@ -277,7 +277,7 @@
      when a field with text smaller than 16px is focused. */
   @media (pointer: coarse) {
     button, select, input[type="number"], input[type="text"] { font-size: 16px; min-height: 40px; }
-    #tools button, #sizes button { width: 48px; height: 48px; }
+    #tools button, #sizes button, #cutSizes button { width: 48px; height: 48px; }
     #tools button svg, .pick > button svg { width: 22px; height: 22px; }
     .swatch { width: 36px; height: 36px; min-height: 0; }
     input[type="color"] { width: 44px; height: 40px; }
@@ -414,6 +414,7 @@
         <span class="pop" id="tools" role="group" aria-label="Tool" hidden>
           <button data-m="cut" data-tool="select" data-name="Select" data-key="V"><svg viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.5L6.5 13z"/></svg></button>
           <hr data-m="cut">
+          <button data-m="cut" data-tool="pline" data-name="Polyline slot" data-key="K"><svg viewBox="0 0 16 16"><path d="M2 12.5l3.5-9 4 7 4.5-7"/></svg></button>
           <button data-m="cut" data-tool="poly" data-name="Polygon" data-key="P"><svg viewBox="0 0 16 16"><path d="M2 13l3-9 8 1 1 6z"/></svg></button>
           <button data-m="cut" data-tool="free" data-name="Freehand" data-key="F"><svg viewBox="0 0 16 16"><path d="M3 10c-1-5 4-8 7-6s5 6 1 8-7 1-8-2z"/></svg></button>
           <button data-m="cut" data-tool="circle" data-name="Circle" data-key="C"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/></svg></button>
@@ -429,9 +430,10 @@
       </span>
       <span class="pick adult" data-m="cut" data-select="fold" data-label="Fold" title="How the paper is folded before cutting"></span>
       <span class="pick" data-m="cut">
-        <button type="button" id="slotBtn" aria-haspopup="true" aria-expanded="false" title="Width of the slot cut by the Line and Curve tools. Also changes the selected line or curve"></button>
+        <button type="button" id="slotBtn" aria-haspopup="true" aria-expanded="false" title="Size of the cut made by the Polyline, Line and Curve tools. Also changes the selected cut"></button>
         <span class="pop form" hidden>
-          <label class="opt">Slot width <input type="range" id="width" min="2" max="60" step="1"><span id="widthVal"></span></label>
+          <label class="opt">Size <input type="range" id="width" min="2" max="60" step="1"><span id="widthVal"></span></label>
+          <span id="cutSizes" role="group" aria-label="Cut size"></span>
         </span>
       </span>
       <button type="button" data-m="cut" data-check="snap" title="Snap points to the grid and to existing corners">Snap</button>
@@ -469,8 +471,8 @@
     <!-- The pickers above are drawn from these, which hold the values -->
     <div hidden>
       <select id="fold">
-        <option value="60">60° wedge (6 layers)</option>
         <option value="30">30° wedge (12 layers)</option>
+        <option value="60">60° wedge (6 layers)</option>
       </select>
       <input type="checkbox" id="snap">
       <select id="drawN"></select>
@@ -498,7 +500,7 @@
       <span id="iosNote" hidden>On an iPad or iPhone, tap Share in Safari, then <b>Add to Home Screen</b>.</span></p>
 
     <div class="cards">
-      <div class="card"><h3><b>1</b>Cut</h3><p>Draw the shapes to cut out of the folded paper: polygons, circles, slots and freehand shapes. The unfolded snowflake updates with every cut.</p></div>
+      <div class="card"><h3><b>1</b>Cut</h3><p>Draw the shapes to cut out of the folded paper: polyline slots, polygons, circles and freehand shapes. The unfolded snowflake updates with every cut.</p></div>
       <div class="card"><h3><b>2</b>Decorate</h3><p>Switch to the pen and every stroke repeats around the snowflake like a kaleidoscope. Kid mode leaves just big, simple buttons for small hands.</p></div>
       <div class="card"><h3><b>3</b>Print, fold, cut</h3><p>Print a fold-and-cut sheet at true size for your paper. Fold on the dashed lines, cut away the shaded parts, and unfold.</p></div>
     </div>
@@ -543,6 +545,8 @@
   const WEDGE_COUNTS = [1, 2, 3, 4, 6, 8, 12];
   // Pen sizes are widths on the 3D print, in millimetres. Every one of them is
   // wide enough to print, so a drawing never has to be thickened afterwards.
+  // Preset widths for the cuts made by the Polyline, Line and Curve tools; the slider gives any other
+  const CUT_SIZES = [[4, 'Fine'], [8, 'Thin'], [14, 'Medium'], [20, 'Wide'], [30, 'Broad'], [44, 'Fat']];
   const PEN_SIZES = [[0.5, 'Fine'], [0.8, 'Medium'], [1.2, 'Bold'], [2, 'Marker'], [3.2, 'Brush'], [5, 'Fat']];
   const MIN_LINE = 0.45;                 // mm: the narrowest line a 0.4 mm nozzle lays down cleanly
   const HANG = { hole: 3.6, ring: 10 };  // mm: the hole for the string and the ring around it
@@ -555,7 +559,7 @@
   ];
 
   const state = {
-    shapes: [], drawings: [], name: '', fold: 60,
+    shapes: [], drawings: [], name: '', fold: 30,
     paper: 'letter', customW: 8.5, customH: 11, unit: 'in',
     snap: false, width: 14,
     penColor: '#d6336c', penMM: 0.8, drawN: 6, drawWedge: 'all', drawMirror: true,
@@ -579,6 +583,10 @@
     if (!s) return null;
     if (s.type === 'poly' || s.type === 'free')
       return Array.isArray(s.pts) && s.pts.length > 2 ? { type: s.type, pts: s.pts.map(cleanPt) } : null;
+    if (s.type === 'pline') {
+      const w = Math.min(Math.max(num(s.w), 1), 1e3);
+      return Array.isArray(s.pts) && s.pts.length > 1 ? { type: 'pline', pts: s.pts.map(cleanPt), w } : null;
+    }
     if (!FIELDS[s.type]) return null;
     const o = { type: s.type };
     for (const k of FIELDS[s.type]) o[k] = Math.abs(num(s[k])) > 1e5 ? 0 : num(s[k]);
@@ -753,7 +761,7 @@
   fitPenColor();
 
   let mode = state.mode;
-  const lastTool = { cut: 'poly', draw: 'pen' };
+  const lastTool = { cut: 'pline', draw: 'pen' };
   let tool = lastTool[mode];
   let draft = null;        // shape being drawn
   let anchor = null;       // pointer-down point of the current drag
@@ -769,6 +777,7 @@
 
   const HINTS = {
     select: 'Click a cut, then drag it or its handles. Double-click a corner to remove it',
+    pline: 'Click each corner of the slot. Double-click or Enter to finish. Shift = 15° steps',
     poly: 'Click each corner. Double-click or Enter to finish',
     free: 'Drag around the area to cut away',
     circle: 'Drag from the centre outward',
@@ -782,7 +791,9 @@
   };
 
   // ---- Shape -> SVG markup
-  const isSlot = s => s.type === 'line' || s.type === 'curve';
+  const isSlot = s => s.type === 'line' || s.type === 'curve' || s.type === 'pline';
+  // Shapes made by clicking one corner at a time, and the fewest corners each needs
+  const MIN_PTS = { poly: 3, pline: 2 };
 
   function freePath(pts) {
     if (pts.length < 3) return 'M' + pts.map(p => `${f(p.x)},${f(p.y)}`).join('L') + 'Z';
@@ -799,6 +810,7 @@
     switch (s.type) {
       case 'line': return `<line x1="${f(s.x1)}" y1="${f(s.y1)}" x2="${f(s.x2)}" y2="${f(s.y2)}" ${attrs}/>`;
       case 'curve': return `<path d="M${f(s.x1)},${f(s.y1)}Q${f(s.cx)},${f(s.cy)} ${f(s.x2)},${f(s.y2)}" ${attrs}/>`;
+      case 'pline': return `<polyline points="${s.pts.map(p => `${f(p.x)},${f(p.y)}`).join(' ')}" ${attrs}/>`;
       case 'poly': return `<polygon points="${s.pts.map(p => `${f(p.x)},${f(p.y)}`).join(' ')}" ${attrs}/>`;
       case 'circle': return `<circle cx="${f(s.cx)}" cy="${f(s.cy)}" r="${f(s.r)}" ${attrs}/>`;
       case 'ellipse': return `<ellipse cx="${f(s.cx)}" cy="${f(s.cy)}" rx="${f(s.rx)}" ry="${f(s.ry)}" ${attrs}/>`;
@@ -809,13 +821,13 @@
   }
   // The area a shape removes, painted in one colour
   const cut = (s, color) => isSlot(s)
-    ? geom(s, `fill="none" stroke="${color}" stroke-width="${s.w}" stroke-linecap="round"`)
+    ? geom(s, `fill="none" stroke="${color}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round"`)
     : geom(s, `fill="${color}"`);
   const outline = (s, color) => isSlot(s)
-    ? geom(s, `fill="none" stroke="${color}" stroke-width="${s.w}" stroke-linecap="round" opacity=".55"`)
+    ? geom(s, `fill="none" stroke="${color}" stroke-width="${s.w}" stroke-linecap="round" stroke-linejoin="round" opacity=".55"`)
     : geom(s, `fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"`);
   const hitEl = (s, i) => isSlot(s)
-    ? geom(s, `data-i="${i}" fill="none" stroke="transparent" stroke-width="${Math.max(s.w, 16)}" stroke-linecap="round" pointer-events="stroke"`)
+    ? geom(s, `data-i="${i}" fill="none" stroke="transparent" stroke-width="${Math.max(s.w, 16)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="stroke"`)
     : geom(s, `data-i="${i}" fill="transparent" stroke="transparent" stroke-width="10" pointer-events="all"`);
 
   // ---- Editing handles for the selected shape
@@ -826,9 +838,10 @@
         { x: s.x1, y: s.y1, k: 'end', i: 0 }, { x: s.x2, y: s.y2, k: 'end', i: 1 },
         { x: (s.x1 + 2 * s.cx + s.x2) / 4, y: (s.y1 + 2 * s.cy + s.y2) / 4, k: 'bend', i: 0 }];
       case 'free': return s.pts.map((p, i) => ({ x: p.x, y: p.y, k: 'pt', i }));
-      case 'poly': {
+      case 'poly': case 'pline': {
         const h = s.pts.map((p, i) => ({ x: p.x, y: p.y, k: 'pt', i }));
         s.pts.forEach((p, i) => {
+          if (s.type === 'pline' && i === s.pts.length - 1) return; // open: no edge back to the start
           const q = s.pts[(i + 1) % s.pts.length];
           h.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, k: 'mid', i });
         });
@@ -890,6 +903,7 @@
     switch (s.type) {
       case 'line': return `M${P(s.x1, s.y1)}L${P(s.x2, s.y2)}`;
       case 'curve': return `M${P(s.x1, s.y1)}Q${P(s.cx, s.cy)} ${P(s.x2, s.y2)}`;
+      case 'pline': return 'M' + s.pts.map(p => P(p.x, p.y)).join('L');
       case 'poly': return 'M' + s.pts.map(p => P(p.x, p.y)).join('L') + 'Z';
       case 'circle': return `M${P(s.cx - s.r, s.cy)}a${f(s.r)},${f(s.r)} 0 1 0 ${f(2 * s.r)},0a${f(s.r)},${f(s.r)} 0 1 0 ${f(-2 * s.r)},0Z`;
       case 'ellipse': return `M${P(s.cx - s.rx, s.cy)}a${f(s.rx)},${f(s.ry)} 0 1 0 ${f(2 * s.rx)},0a${f(s.rx)},${f(s.ry)} 0 1 0 ${f(-2 * s.rx)},0Z`;
@@ -912,7 +926,7 @@
     const wp = new Path2D(wedge());
     c.fillStyle = '#fff'; c.fill(wp);
     c.clip(wp);
-    c.fillStyle = c.strokeStyle = '#000'; c.lineCap = 'round';
+    c.fillStyle = c.strokeStyle = '#000'; c.lineCap = c.lineJoin = 'round';
     for (const s of shapes) {
       const p = new Path2D(shapeD(s));
       if (isSlot(s)) { c.lineWidth = s.w; c.stroke(p); } else c.fill(p);
@@ -1239,8 +1253,8 @@
     const t = [{ x: 0, y: 0 }, { x: -HX(), y: -HY() }, { x: HX(), y: -HY() }, { x: 0, y: -R }];
     for (const s of state.shapes) {
       if (s === skip) continue;
-      if (isSlot(s)) t.push({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 });
-      else if (s.type === 'poly') t.push(...s.pts);
+      if (s.type === 'poly' || s.type === 'pline') t.push(...s.pts);
+      else if (isSlot(s)) t.push({ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 });
       else if (s.type === 'circle' || s.type === 'ellipse') t.push({ x: s.cx, y: s.cy });
     }
     return t;
@@ -1263,15 +1277,15 @@
     switch (s.type) {
       case 'line': s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; break;
       case 'curve': s.x1 += dx; s.y1 += dy; s.x2 += dx; s.y2 += dy; s.cx += dx; s.cy += dy; break;
-      case 'poly': case 'free': for (const p of s.pts) { p.x += dx; p.y += dy; } break;
+      case 'poly': case 'pline': case 'free': for (const p of s.pts) { p.x += dx; p.y += dy; } break;
       case 'circle': case 'ellipse': s.cx += dx; s.cy += dy; break;
       case 'rect': s.x += dx; s.y += dy; break;
     }
   }
   function finishPoly() {
-    if (!draft || draft.type !== 'poly') return;
+    if (!draft || !MIN_PTS[draft.type]) return;
     draft.pts.pop(); // drop the rubber-band point
-    if (draft.pts.length >= 3) commit(draft); else { cancelDraft(); render(); }
+    if (draft.pts.length >= MIN_PTS[draft.type]) commit(draft); else { cancelDraft(); render(); }
   }
 
   // ---- Draw mode: pen strokes on the drawing wedge
@@ -1362,7 +1376,7 @@
         const now = performance.now();
         const again = h.k === 'pt' && lastTap.i === h.i && now - lastTap.t < 400;
         lastTap = { i: h.k === 'pt' ? h.i : -1, t: now };
-        if (again && sel.pts.length > 3) {
+        if (again && sel.pts.length > (MIN_PTS[sel.type] || 3)) {
           pushHistory(); sel.pts.splice(h.i, 1); lastTap.i = -1;
           dragging = false; activeHandle = null; save(); render(); return;
         }
@@ -1391,13 +1405,13 @@
     if (tool === 'erase') { removeShape(hitIndex); return; }
 
     let p = point(e);
-    if (tool === 'poly') {
-      if (!draft) { draft = { type: 'poly', pts: [p, { ...p }] }; }
+    if (MIN_PTS[tool]) {
+      if (!draft) { draft = { type: tool, pts: [p, { ...p }] }; if (tool === 'pline') draft.w = w; }
       else {
         const n = draft.pts.length;
         p = constrain(draft.pts[n - 2], p, e);
-        // Clicking the last corner again, or back on the first one, closes the shape
-        if (dist(p, draft.pts[n - 2]) < 4 || (n > 3 && dist(p, draft.pts[0]) < 8)) { finishPoly(); return; }
+        // Clicking the last corner again finishes; so does closing a polygon on its first one
+        if (dist(p, draft.pts[n - 2]) < 4 || (tool === 'poly' && n > 3 && dist(p, draft.pts[0]) < 8)) { finishPoly(); return; }
         draft.pts[n - 1] = p; draft.pts.push({ ...p });
       }
       render(); return;
@@ -1434,7 +1448,7 @@
     }
     if (!draft) return;
     let p = point(e);
-    if (draft.type === 'poly') {
+    if (MIN_PTS[draft.type]) {
       const n = draft.pts.length;
       draft.pts[n - 1] = constrain(draft.pts[n - 2], p, e);
     } else if (draft.type === 'curve' && curvePhase === 1) {
@@ -1500,7 +1514,7 @@
       : `<b>${b.dataset.name}</b> · ${typeof h === 'string' ? h : h[mode]}`;
   }
   function setTool(t) {
-    if (draft && draft.type === 'poly') finishPoly();
+    if (draft) finishPoly();
     cancelDraft();
     tool = t;
     if (t !== 'erase') lastTool[mode] = t;
@@ -1512,7 +1526,7 @@
     render();
   }
   function setMode(m) {
-    if (draft && draft.type === 'poly') finishPoly();
+    if (draft) finishPoly();
     mode = m; fullView = false;
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m);
     for (const el of document.querySelectorAll('#bar [data-m]')) el.hidden = el.dataset.m !== m;
@@ -1525,6 +1539,9 @@
   function syncControls() {
     $('width').value = state.width;
     $('widthVal').textContent = state.width;
+    $('cutSizes').replaceChildren(...CUT_SIZES.map(([w, name]) => h('button', {
+      type: 'button', 'data-width': w, title: `${name} · ${w}`, 'aria-label': `${name} cut`, 'aria-pressed': String(w === state.width),
+    }, h('i', { style: `width:${cutDot(w)}px;height:${cutDot(w)}px` }))));
     $('fold').value = state.fold;
     $('snap').checked = state.snap;
     $('docName').textContent = state.name || 'Untitled';
@@ -1617,6 +1634,7 @@
   });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.pick')) openPick(null); });
   const penDot = mm => f(5 + (mm - 0.5) * 5);
+  const cutDot = w => f(4 + w / 2);
   function refreshBar() {
     for (const p of document.querySelectorAll('.pick[data-select]')) {
       const sel = $(p.dataset.select), [btn, pop] = p.children, cur = sel.selectedOptions[0];
@@ -1630,7 +1648,7 @@
       b.disabled = $(b.dataset.check).disabled;
     }
     $('sizeBtn').firstChild.style.cssText = `width:${penDot(state.penMM)}px;height:${penDot(state.penMM)}px`;
-    $('slotBtn').replaceChildren(h('small', null, 'Slot'), String(state.width));
+    $('slotBtn').replaceChildren(h('small', null, 'Size'), String(state.width));
     $('pageBtn').replaceChildren(h('small', null, 'Page'), paperSize().name);
   }
   $('mini').addEventListener('click', () => { fullView = !fullView; cancelDraft(); setHint(); render(); });
@@ -1641,6 +1659,7 @@
     state.width = +e.target.value;
     $('widthVal').textContent = state.width;
     $('slotBtn').lastChild.textContent = state.width;
+    for (const b of $('cutSizes').children) b.setAttribute('aria-pressed', +b.dataset.width === state.width);
     const s = state.shapes[selected];
     if (s && isSlot(s)) {
       if (!widthEditing) { pushHistory(); widthEditing = true; }
@@ -1649,6 +1668,13 @@
     render();
   });
   $('width').addEventListener('change', () => { widthEditing = false; save(); });
+  $('cutSizes').addEventListener('click', e => {
+    const b = e.target.closest('[data-width]');
+    if (!b) return;
+    $('width').value = b.dataset.width;
+    changed($('width')); $('width').dispatchEvent(new Event('change'));
+    openPick(null);
+  });
   $('undo').addEventListener('click', undo);
   $('redo').addEventListener('click', redo);
   $('del').addEventListener('click', () => removeShape(selected));
@@ -2995,7 +3021,7 @@
 
   // ---- Keyboard
   const KEYS = {
-    v: ['cut', 'select'], p: ['cut', 'poly'], f: ['cut', 'free'], c: ['cut', 'circle'], e: ['cut', 'ellipse'],
+    v: ['cut', 'select'], k: ['cut', 'pline'], p: ['cut', 'poly'], f: ['cut', 'free'], c: ['cut', 'circle'], e: ['cut', 'ellipse'],
     r: ['cut', 'rect'], l: ['cut', 'line'], b: ['cut', 'curve'], d: ['draw', 'pen'], s: ['draw', 'stroke'],
   };
   const SHORTCUTS = { s: 'save', o: 'open', p: 'print', e: 'export' };
