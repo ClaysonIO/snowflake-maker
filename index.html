@@ -108,7 +108,7 @@
   label.opt select, label.opt input { color: var(--text); }
   input[type="range"] { width: 100px; accent-color: var(--accent); }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
-  #widthVal, #penWVal { display: inline-block; width: 2ch; text-align: right; }
+  #widthVal { display: inline-block; width: 2ch; text-align: right; }
 
   /* Menu */
   .menu {
@@ -166,7 +166,7 @@
   }
   /* While cutting it is the only view of the finished snowflake, so it is bigger */
   #mini.big { width: clamp(120px, 26%, 260px); }
-  #mini svg { width: 100%; height: 100%; fill: initial; stroke: initial; stroke-width: initial; }
+  #mini svg { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); fill: initial; stroke: initial; stroke-width: initial; }
   #mini * { pointer-events: none; }
   /* The bar under the canvas: each button shows the current choice and opens
      a small picker above it */
@@ -195,7 +195,10 @@
   #sizes { display: inline-flex; gap: 6px; }
   .colours { display: inline-flex; align-items: center; gap: 8px; }
   #paperInfo { border: 0; padding: 0; min-height: 0; white-space: normal; }
-  .pane svg.canvas { flex: 1; min-height: 0; min-width: 0; width: 100%; display: block; }
+  .stage { flex: 1; min-height: 0; min-width: 0; position: relative; }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* The stroke being drawn lives on its own layer so the snowflake under it is not repainted */
+  svg.ink { pointer-events: none; will-change: transform; }
   .hint { padding: 7px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; min-height: 33px; }
   .hint b { color: var(--text); font-weight: 600; }
   #editor { touch-action: none; cursor: crosshair; user-select: none; }
@@ -247,6 +250,22 @@
   .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; }
   .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
   .pal { display: flex; flex-wrap: wrap; gap: 6px; }
+  dialog.dlg.p3w { width: min(980px, calc(100vw - 32px)); }
+  .p3 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .p3-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .p3-group { margin: 0; padding: 8px 12px 12px; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .p3-group legend { padding: 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; }
+  .p3-group p { font-size: 13px; }
+  .p3-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .p3-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+  .dlg .body .p3-row input[type="text"] { padding: 6px 9px; }
+  .p3-tool { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+  .p3-view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .p3-view figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .p3-view canvas { width: 100%; max-width: 300px; height: auto; background: #0e1b2e; border-radius: 8px; }
+  .p3-view figcaption { color: var(--muted); font-size: 12px; }
+  .p3-status { font-size: 13px; min-height: 2.6em; }
+  @media (max-width: 760px) { .p3 { grid-template-columns: 1fr; } .p3-view { position: static; flex-direction: row; flex-wrap: wrap; } .p3-view figure { flex: 1; min-width: 130px; } .p3-status { flex-basis: 100%; } }
   #toast {
     position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); z-index: 50;
     padding: 9px 16px; border-radius: 8px; background: var(--text); color: #04121f; font-weight: 600;
@@ -272,7 +291,7 @@
   #unlock { display: none; }
   body.kid #docName, body.kid #menuBtn, body.kid #kidBtn, body.kid #menu,
   body.kid #modes, body.kid #workTitle, body.kid #del, body.kid #clear,
-  body.kid .adult, body.kid .hint { display: none !important; }
+  body.kid .adult, body.kid .hint, body.kid #full { display: none !important; }
   body.kid .pick > button, body.kid #tools button, body.kid #sizes button { width: 64px; height: 64px; padding: 0; border-radius: 16px; }
   body.kid .pick > button svg, body.kid #tools button svg { width: 32px; height: 32px; stroke-width: 1.5; }
   body.kid .pop { gap: 10px; padding: 10px; border-radius: 18px; bottom: calc(100% + 12px); }
@@ -318,6 +337,11 @@
   #splash a { color: var(--accent); }
 
   #print-area { display: none; }
+  /* Full page: the panel takes over the whole window */
+  body.full { height: 100dvh; }
+  body.full header { display: none; }
+  body.full main { padding: 0; }
+  body.full #workPane { border: 0; border-radius: 0; }
   @media print {
     html, body { position: static; overflow: visible; height: auto; background: #fff; }
     body { display: block; }
@@ -350,6 +374,7 @@
     <button role="menuitem" data-act="import">Open from file…</button>
     <button role="menuitem" data-act="export">Export… <kbd>Ctrl+E</kbd></button>
     <button role="menuitem" data-act="print">Print… <kbd>Ctrl+P</kbd></button>
+    <button role="menuitem" data-act="print3d">3D print…</button>
     <hr>
     <button role="menuitem" data-act="settings">Settings…</button>
     <button role="menuitem" data-act="kid">Kid mode</button>
@@ -360,7 +385,7 @@
 </header>
 
 <main>
-  <section class="pane">
+  <section class="pane" id="workPane">
     <div class="pane-head main">
       <div class="seg" id="modes">
         <button data-mode="cut" title="Cut: draw the shapes to cut out of the folded paper"><svg viewBox="0 0 16 16"><circle cx="4" cy="4.5" r="2"/><circle cx="4" cy="11.5" r="2"/><path d="M5.7 5.7L14 12M5.7 10.3L14 4"/></svg>Cut</button>
@@ -374,11 +399,12 @@
         <button id="del" title="Delete the selected cut (Delete)">Delete</button>
         <button id="clear"></button>
       </div>
+      <button id="full" aria-pressed="false" title="Full page: fill the whole screen with this panel (Esc to leave)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>Full page</button>
     </div>
 
     <div class="work">
-      <svg class="canvas" id="editor" preserveAspectRatio="xMidYMid meet"></svg>
-      <button type="button" id="mini" hidden><svg id="miniSvg" preserveAspectRatio="xMidYMid meet"></svg></button>
+      <div class="stage"><svg class="canvas" id="editor" preserveAspectRatio="xMidYMid meet"></svg><svg class="ink" id="editorInk" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <button type="button" id="mini" hidden><svg id="miniSvg" preserveAspectRatio="xMidYMid meet"></svg><svg class="ink" id="miniInk" preserveAspectRatio="xMidYMid meet"></svg></button>
     </div>
     <div class="hint" id="hint"></div>
 
@@ -411,13 +437,8 @@
       <button type="button" data-m="cut" data-check="snap" title="Snap points to the grid and to existing corners">Snap</button>
       <span class="pick" data-m="draw">
         <button type="button" id="sizeBtn" aria-haspopup="true" aria-expanded="false" aria-label="Line size" title="Line size"><i></i></button>
-        <span class="pop form" hidden>
-          <span id="sizes" role="group" aria-label="Line size">
-            <button type="button" data-size="3" aria-label="Thin pen"><i style="width:6px;height:6px"></i></button>
-            <button type="button" data-size="8" aria-label="Medium pen"><i style="width:14px;height:14px"></i></button>
-            <button type="button" data-size="16" aria-label="Thick pen"><i style="width:26px;height:26px"></i></button>
-          </span>
-          <label class="opt adult" title="Pen thickness">Thickness <input type="range" id="penW" min="1" max="30" step="1"><span id="penWVal"></span></label>
+        <span class="pop" hidden>
+          <span id="sizes" role="group" aria-label="Line size"></span>
         </span>
       </span>
       <span class="pick adult" data-m="draw" data-select="drawN" data-label="Wedges" title="How many wedges the snowflake is divided into for drawing. This is separate from the fold used for cutting"></span>
@@ -490,6 +511,10 @@
 <div id="print-area"></div>
 
 <script>
+/* earcut 2.2.4, polygon triangulation. ISC License, Copyright (c) 2016, Mapbox. https://github.com/mapbox/earcut */
+!function(e){"object"==typeof exports&&"undefined"!=typeof module?module.exports=e():"function"==typeof define&&define.amd?define([],e):("undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof self?self:this).earcut=e()}(function(){return function r(x,i,u){function f(n,e){if(!i[n]){if(!x[n]){var t="function"==typeof require&&require;if(!e&&t)return t(n,!0);if(o)return o(n,!0);throw(e=new Error("Cannot find module '"+n+"'")).code="MODULE_NOT_FOUND",e}t=i[n]={exports:{}},x[n][0].call(t.exports,function(e){return f(x[n][1][e]||e)},t,t.exports,r,x,i,u)}return i[n].exports}for(var o="function"==typeof require&&require,e=0;e<u.length;e++)f(u[e]);return f}({1:[function(e,n,t){"use strict";function r(e,n,t){t=t||2;var r,x,i,u,f,o=n&&n.length,v=o?n[0]*t:e.length,p=s(e,0,v,t,!0),y=[];if(p&&p.next!==p.prev){if(o&&(p=function(e,n,t,r){var x,i,u,f,o=[];for(x=0,i=n.length;x<i;x++)f=n[x]*r,u=x<i-1?n[x+1]*r:e.length,(f=s(e,f,u,r,!1))===f.next&&(f.steiner=!0),o.push(function(e){var n=e,t=e;for(;(n.x<t.x||n.x===t.x&&n.y<t.y)&&(t=n),n=n.next,n!==e;);return t}(f));for(o.sort(c),x=0;x<o.length;x++)t=function(e,n){var t=function(e,n){var t,r=n,x=e.x,i=e.y,u=-1/0;do{if(i<=r.y&&i>=r.next.y&&r.next.y!==r.y){var f=r.x+(i-r.y)*(r.next.x-r.x)/(r.next.y-r.y);if(f<=x&&u<f&&(u=f,t=r.x<r.next.x?r:r.next,f===x))return t}}while(r=r.next,r!==n);if(!t)return null;var o,v=t,p=t.x,y=t.y,a=1/0;r=t;for(;x>=r.x&&r.x>=p&&x!==r.x&&D(i<y?x:u,i,p,y,i<y?u:x,i,r.x,r.y)&&(o=Math.abs(i-r.y)/(x-r.x),_(r,e)&&(o<a||o===a&&(r.x>t.x||r.x===t.x&&function(e,n){return E(e.prev,e,n.prev)<0&&E(n.next,e,e.next)<0}(t,r)))&&(t=r,a=o)),r=r.next,r!==v;);return t}(e,n);if(!t)return n;n=j(t,e);return q(n,n.next),q(t,t.next)}(o[x],t);return t}(e,n,p,t)),e.length>80*t){for(var a=r=e[0],l=x=e[1],h=t;h<v;h+=t)(i=e[h])<a&&(a=i),(u=e[h+1])<l&&(l=u),r<i&&(r=i),x<u&&(x=u);f=0!==(f=Math.max(r-a,x-l))?32767/f:0}O(p,y,t,a,l,f,0)}return y}function s(e,n,t,r,x){var i,u;if(x===0<d(e,n,t,r))for(i=n;i<t;i+=r)u=f(i,e[i],e[i+1],u);else for(i=t-r;n<=i;i-=r)u=f(i,e[i],e[i+1],u);return u&&N(u,u.next)&&(C(u),u=u.next),u}function q(e,n){if(!e)return e;n=n||e;var t,r=e;do{if(t=!1,r.steiner||!N(r,r.next)&&0!==E(r.prev,r,r.next))r=r.next;else{if(C(r),(r=n=r.prev)===r.next)break;t=!0}}while(t||r!==n);return n}function O(e,n,t,r,x,i,u){if(e){if(!u&&i){for(var f=e,o=r,v=x,p=i,y=f;0===y.z&&(y.z=k(y.x,y.y,o,v,p)),y.prevZ=y.prev,y.nextZ=y.next,(y=y.next)!==f;);y.prevZ.nextZ=null,y.prevZ=null;var a,l,h,s,c,d,Z,g,w=y,M=1;do{for(l=w,c=w=null,d=0;l;){for(d++,h=l,a=Z=0;a<M&&(Z++,h=h.nextZ);a++);for(g=M;0<Z||0<g&&h;)0!==Z&&(0===g||!h||l.z<=h.z)?(l=(s=l).nextZ,Z--):(h=(s=h).nextZ,g--),c?c.nextZ=s:w=s,s.prevZ=c,c=s;l=h}}while(c.nextZ=null,M*=2,1<d)}for(var b,m,z=e;e.prev!==e.next;)if(b=e.prev,m=e.next,i?function(e,n,t,r){var x=e.prev,i=e,u=e.next;if(0<=E(x,i,u))return;var f=x.x,o=i.x,v=u.x,p=x.y,y=i.y,a=u.y,l=f<o?f<v?f:v:o<v?o:v,h=p<y?p<a?p:a:y<a?y:a,s=o<f?v<f?f:v:v<o?o:v,c=y<p?a<p?p:a:a<y?y:a,d=k(l,h,n,t,r),Z=k(s,c,n,t,r),g=e.prevZ,w=e.nextZ;for(;g&&g.z>=d&&w&&w.z<=Z;){if(g.x>=l&&g.x<=s&&g.y>=h&&g.y<=c&&g!==x&&g!==u&&D(f,p,o,y,v,a,g.x,g.y)&&0<=E(g.prev,g,g.next))return;if(g=g.prevZ,w.x>=l&&w.x<=s&&w.y>=h&&w.y<=c&&w!==x&&w!==u&&D(f,p,o,y,v,a,w.x,w.y)&&0<=E(w.prev,w,w.next))return;w=w.nextZ}for(;g&&g.z>=d;){if(g.x>=l&&g.x<=s&&g.y>=h&&g.y<=c&&g!==x&&g!==u&&D(f,p,o,y,v,a,g.x,g.y)&&0<=E(g.prev,g,g.next))return;g=g.prevZ}for(;w&&w.z<=Z;){if(w.x>=l&&w.x<=s&&w.y>=h&&w.y<=c&&w!==x&&w!==u&&D(f,p,o,y,v,a,w.x,w.y)&&0<=E(w.prev,w,w.next))return;w=w.nextZ}return 1}(e,r,x,i):function(e){var n=e.prev,t=e,e=e.next;if(0<=E(n,t,e))return;var r=n.x,x=t.x,i=e.x,u=n.y,f=t.y,o=e.y,v=r<x?r<i?r:i:x<i?x:i,p=u<f?u<o?u:o:f<o?f:o,y=x<r?i<r?r:i:i<x?x:i,a=f<u?o<u?u:o:o<f?f:o,l=e.next;for(;l!==n;){if(l.x>=v&&l.x<=y&&l.y>=p&&l.y<=a&&D(r,u,x,f,i,o,l.x,l.y)&&0<=E(l.prev,l,l.next))return;l=l.next}return 1}(e))n.push(b.i/t|0),n.push(e.i/t|0),n.push(m.i/t|0),C(e),e=m.next,z=m.next;else if((e=m)===z){u?1===u?O(e=function(e,n,t){var r=e;do{var x=r.prev,i=r.next.next}while(!N(x,i)&&U(x,r,r.next,i)&&_(x,i)&&_(i,x)&&(n.push(x.i/t|0),n.push(r.i/t|0),n.push(i.i/t|0),C(r),C(r.next),r=e=i),r=r.next,r!==e);return q(r)}(q(e),n,t),n,t,r,x,i,2):2===u&&function(e,n,t,r,x,i){var u=e;do{for(var f,o=u.next.next;o!==u.prev;){if(u.i!==o.i&&function(e,n){return e.next.i!==n.i&&e.prev.i!==n.i&&!function(e,n){var t=e;do{if(t.i!==e.i&&t.next.i!==e.i&&t.i!==n.i&&t.next.i!==n.i&&U(t,t.next,e,n))return 1}while(t=t.next,t!==e);return}(e,n)&&(_(e,n)&&_(n,e)&&function(e,n){var t=e,r=!1,x=(e.x+n.x)/2,i=(e.y+n.y)/2;for(;t.y>i!=t.next.y>i&&t.next.y!==t.y&&x<(t.next.x-t.x)*(i-t.y)/(t.next.y-t.y)+t.x&&(r=!r),t=t.next,t!==e;);return r}(e,n)&&(E(e.prev,e,n.prev)||E(e,n.prev,n))||N(e,n)&&0<E(e.prev,e,e.next)&&0<E(n.prev,n,n.next))}(u,o))return f=j(u,o),u=q(u,u.next),f=q(f,f.next),O(u,n,t,r,x,i,0),O(f,n,t,r,x,i,0);o=o.next}}while(u=u.next,u!==e)}(e,n,t,r,x,i):O(q(e),n,t,r,x,i,1);break}}}function c(e,n){return e.x-n.x}function k(e,n,t,r,x){return(e=1431655765&((e=858993459&((e=252645135&((e=16711935&((e=(e-t)*x|0)|e<<8))|e<<4))|e<<2))|e<<1))|(n=1431655765&((n=858993459&((n=252645135&((n=16711935&((n=(n-r)*x|0)|n<<8))|n<<4))|n<<2))|n<<1))<<1}function D(e,n,t,r,x,i,u,f){return(e-u)*(i-f)<=(x-u)*(n-f)&&(t-u)*(n-f)<=(e-u)*(r-f)&&(x-u)*(r-f)<=(t-u)*(i-f)}function E(e,n,t){return(n.y-e.y)*(t.x-n.x)-(n.x-e.x)*(t.y-n.y)}function N(e,n){return e.x===n.x&&e.y===n.y}function U(e,n,t,r){var x=v(E(e,n,t)),i=v(E(e,n,r)),u=v(E(t,r,e)),f=v(E(t,r,n));return x!==i&&u!==f||(0===x&&o(e,t,n)||(0===i&&o(e,r,n)||(0===u&&o(t,e,r)||!(0!==f||!o(t,n,r)))))}function o(e,n,t){return n.x<=Math.max(e.x,t.x)&&n.x>=Math.min(e.x,t.x)&&n.y<=Math.max(e.y,t.y)&&n.y>=Math.min(e.y,t.y)}function v(e){return 0<e?1:e<0?-1:0}function _(e,n){return E(e.prev,e,e.next)<0?0<=E(e,n,e.next)&&0<=E(e,e.prev,n):E(e,n,e.prev)<0||E(e,e.next,n)<0}function j(e,n){var t=new u(e.i,e.x,e.y),r=new u(n.i,n.x,n.y),x=e.next,i=n.prev;return(e.next=n).prev=e,(t.next=x).prev=t,(r.next=t).prev=r,(i.next=r).prev=i,r}function f(e,n,t,r){e=new u(e,n,t);return r?(e.next=r.next,(e.prev=r).next.prev=e,r.next=e):(e.prev=e).next=e,e}function C(e){e.next.prev=e.prev,e.prev.next=e.next,e.prevZ&&(e.prevZ.nextZ=e.nextZ),e.nextZ&&(e.nextZ.prevZ=e.prevZ)}function u(e,n,t){this.i=e,this.x=n,this.y=t,this.prev=null,this.next=null,this.z=0,this.prevZ=null,this.nextZ=null,this.steiner=!1}function d(e,n,t,r){for(var x=0,i=n,u=t-r;i<t;i+=r)x+=(e[u]-e[i])*(e[i+1]+e[u+1]),u=i;return x}n.exports=r,(n.exports.default=r).deviation=function(e,n,t,r){var x=n&&n.length,i=x?n[0]*t:e.length,u=Math.abs(d(e,0,i,t));if(x)for(var f=0,o=n.length;f<o;f++){var v=n[f]*t,p=f<o-1?n[f+1]*t:e.length;u-=Math.abs(d(e,v,p,t))}for(var y=0,f=0;f<r.length;f+=3){var a=r[f]*t,l=r[f+1]*t,h=r[f+2]*t;y+=Math.abs((e[a]-e[h])*(e[1+l]-e[1+a])-(e[a]-e[l])*(e[1+h]-e[1+a]))}return 0===u&&0===y?0:Math.abs((y-u)/u)},r.flatten=function(e){for(var n=e[0][0].length,t={vertices:[],holes:[],dimensions:n},r=0,x=0;x<e.length;x++){for(var i=0;i<e[x].length;i++)for(var u=0;u<n;u++)t.vertices.push(e[x][i][u]);0<x&&(r+=e[x-1].length,t.holes.push(r))}return t}},{}]},{},[1])(1)});
+</script>
+<script>
 (() => {
   'use strict';
 
@@ -516,17 +541,30 @@
     origami: { name: 'Origami square', w: 150, h: 150, unit: 'mm' },
   };
   const WEDGE_COUNTS = [1, 2, 3, 4, 6, 8, 12];
+  // Pen sizes are widths on the 3D print, in millimetres. Every one of them is
+  // wide enough to print, so a drawing never has to be thickened afterwards.
+  const PEN_SIZES = [[0.5, 'Fine'], [0.8, 'Medium'], [1.2, 'Bold'], [2, 'Marker'], [3.2, 'Brush'], [5, 'Fat']];
+  const MIN_LINE = 0.45;                 // mm: the narrowest line a 0.4 mm nozzle lays down cleanly
+  const HANG = { hole: 3.6, ring: 10 };  // mm: the hole for the string and the ring around it
+  const PRINT_FONTS = [
+    { name: 'Lobster', label: 'Lobster (script)', web: 'Lobster', weight: 400 },
+    { name: 'Pacifico', label: 'Pacifico (script)', web: 'Pacifico', weight: 400 },
+    { name: 'Berkshire Swash', label: 'Berkshire Swash', web: 'Berkshire+Swash', weight: 400 },
+    { name: 'Mountains of Christmas', label: 'Mountains of Christmas', web: 'Mountains+of+Christmas:wght@700', weight: 700 },
+    { name: 'plain', label: 'Plain bold' },
+  ];
 
   const state = {
     shapes: [], drawings: [], name: '', fold: 60,
     paper: 'letter', customW: 8.5, customH: 11, unit: 'in',
     snap: false, width: 14,
-    penColor: '#d6336c', penW: 6, drawN: 6, drawWedge: 'all', drawMirror: true,
+    penColor: '#d6336c', penMM: 0.8, drawN: 6, drawWedge: 'all', drawMirror: true,
     mode: 'cut',
     // colorCount 0 means any colour; otherwise the pen is limited to that many palette colours
     colorCount: 0, palette: ['#d6336c', '#1c7ed6', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#e03131', '#212529'],
     foldLines: false, square: false,
     kid: false, // handed to a child: only the simple drawing tools are shown
+    print: null,  // the 3D print: see cleanPrint
   };
 
   // Everything read back from storage or a file goes through here, so only
@@ -565,6 +603,29 @@
     return [{ ...base, n: cleanN(d.n), all: !!d.all, mirror: !!d.mirror, axis: num(d.axis) }];
   }
   const validSize = v => num(v) >= 0.5 && num(v) <= 5000;
+  // Settings for the 3D print. Tools are numbered from 0 here and from 1 on screen.
+  function cleanPrint(p) {
+    p = p && typeof p === 'object' ? p : {};
+    const unit = p.unit === 'mm' ? 'mm' : 'in';
+    const within = (v, a, b, d) => num(v) >= a && num(v) <= b ? num(v) : d;
+    const whole = (v, a, b, d) => Number.isInteger(v) && v >= a && v <= b ? v : d;
+    const tools = (Array.isArray(p.tools) && p.tools.length >= 2 ? p.tools.slice(0, 8) : ['#ffffff', '#111111', '#b51a00', '#2f9e44']).map(cleanColor);
+    return {
+      size: unit === 'mm' ? within(p.size, 25, 400, 100) : within(p.size, 1, 16, 4), unit,   // across the whole sheet
+      thick: within(p.thick, 1, 6, 2), depth: within(p.depth, 0.2, 2, 0.6),
+      hole: p.hole !== false, holeWedge: whole(p.holeWedge, 0, 23, 0),
+      texts: (Array.isArray(p.texts) ? p.texts.slice(0, 24) : []).map(t => typeof t === 'string' ? t.slice(0, 40) : ''),
+      textTools: (Array.isArray(p.textTools) ? p.textTools.slice(0, 24) : []).map(t => whole(t, 0, 7, null)),
+      font: PRINT_FONTS.some(f => f.name === p.font) ? p.font : 'Lobster',
+      flakes: whole(p.flakes, 0, 10, 8), flakeTool: whole(p.flakeTool, 0, 7, 1), seed: whole(p.seed, 0, 1e6, 2026),
+      up: p.up === 'drawings' ? 'drawings' : 'words',
+      tools, base: whole(p.base, 0, tools.length - 1, 0), toolsSet: !!p.toolsSet,
+    };
+  }
+  state.print = cleanPrint();
+  const printMM = () => state.print.size * (state.print.unit === 'in' ? 25.4 : 1);
+  // A pen size in drawing units, for the size the snowflake will be printed at
+  const penUnits = () => f(state.penMM * 2 * R / printMM());
   function applyDesign(d) {
     if (+d.fold === 30 || +d.fold === 60) state.fold = +d.fold;
     state.shapes = (Array.isArray(d.shapes) ? d.shapes : []).map(cleanShape).filter(Boolean);
@@ -584,6 +645,7 @@
     if (d.drawN) state.drawN = cleanN(d.drawN);
     if ('drawMirror' in d) state.drawMirror = !!d.drawMirror;
     state.drawWedge = 'all';
+    state.print = cleanPrint(d.print);
     state.name = typeof d.name === 'string' ? d.name.slice(0, 60) : '';
   }
   try {
@@ -593,7 +655,11 @@
       state.snap = !!saved.snap;
       if (num(saved.width) >= 2) state.width = Math.min(60, num(saved.width));
       if (saved.penColor) state.penColor = cleanColor(saved.penColor);
-      if (num(saved.penW) >= 1) state.penW = Math.min(30, num(saved.penW));
+      if (PEN_SIZES.some(p => p[0] === saved.penMM)) state.penMM = saved.penMM;
+      else if (num(saved.penW) >= 1) { // from before pen sizes: the nearest size to the old width
+        const mm = num(saved.penW) * printMM() / (2 * R);
+        state.penMM = PEN_SIZES.reduce((a, b) => Math.abs(b[0] - mm) < Math.abs(a[0] - mm) ? b : a)[0];
+      }
       if (Number.isInteger(saved.drawWedge) && saved.drawWedge >= 0 && saved.drawWedge < state.drawN) state.drawWedge = saved.drawWedge;
       if (saved.mode === 'draw') state.mode = 'draw';
       if (Array.isArray(saved.palette)) state.palette = state.palette.map((c, i) => saved.palette[i] ? cleanColor(saved.palette[i]) : c);
@@ -954,7 +1020,7 @@
   // Unfolded snowflake: the wedge repeated around the centre, every other copy
   // mirrored (that is what unfolding does). A mask punches out the cuts, and a
   // second mask of the whole snowflake keeps the drawings on the paper.
-  // "live" leaves an empty group for the stroke being drawn.
+  // "live" leaves an empty group marking where finished strokes are added.
   const copyTransform = k => `rotate(${k * state.fold})${k % 2 ? ' scale(-1,1)' : ''}`;
   function snowflakeMarkup(shapes, maskId, paper, drawings = [], live = false) {
     const w = wedge(), n = 360 / state.fold;
@@ -974,7 +1040,7 @@
       (inked ? `<mask id="${maskId}-all" ${box}>${copies('#fff')}</mask>` : '') + '</defs>' +
       copies(paper) +
       (inked ? `<g mask="url(#${maskId}-all)">${drawings.map((d, i) => strokeMarkup(d, i, maskId)).join('')}` +
-        (live ? `<g id="${maskId}-draft">${penDraft ? strokeMarkup(penDraft, -1, maskId) : ''}</g>` : '') + '</g>' : '');
+        (live ? `<g id="${maskId}-draft"></g>` : '') + '</g>' : '');
   }
 
   // ---- Rendering
@@ -1040,7 +1106,13 @@
       `<rect ${sheet} fill="none" stroke="#8fa9c6" stroke-width="${2 * k}" stroke-dasharray="${10 * k} ${7 * k}" pointer-events="none"/>`;
   }
 
+  let renderQueued = 0;
+  // For pointer moves: redraw at most once per frame however fast the events arrive
+  function renderSoon() {
+    if (!renderQueued) renderQueued = requestAnimationFrame(render);
+  }
   function render() {
+    cancelAnimationFrame(renderQueued); renderQueued = 0;
     const shapes = allShapes(), cut = mode === 'cut';
     const full = wholeView(), circle = `${-R - 40} ${-R - 40} ${2 * R + 80} ${2 * R + 80}`;
     // The canvas and the corner picture show one view each, and swap
@@ -1050,6 +1122,8 @@
     const [big, small] = full ? views.reverse() : views;
     hitStrokes = !cut && tool === 'erase';
     editor.setAttribute('viewBox', big[0]);
+    $('editorInk').setAttribute('viewBox', big[0]);
+    $('miniInk').setAttribute('viewBox', small[0]);
     editor.innerHTML = big[1]('maskD', false);
     hitStrokes = false;
     const mini = cut || state.drawN > 1;
@@ -1064,18 +1138,52 @@
     $('del').disabled = mode !== 'cut' || selected < 0;
     $('clear').disabled = !(mode === 'cut' ? state.shapes : state.drawings).length;
   }
-  // While a pen stroke is in progress only the stroke itself is redrawn
-  function renderPenDraft() {
+  // While a pen stroke is in progress it is drawn on the ink layers, which sit
+  // over the two pictures. Nothing underneath is touched until the pen lifts,
+  // so drawing keeps up with the pen however detailed the snowflake is.
+  let inkPaths = [], inkQueued = 0;
+  function inkStart() {
+    const d = penDraft, ax = wedgeAxis(homeWedge()), whole = wholeView();
+    // One layer shows the wedge, turned to point up; the other the whole snowflake
+    const ink = (pre, wedge) => `<defs>${wedgeKey(d) ? wedgeClip(d, pre) : ''}<clipPath id="${pre}">` +
+      (wedge ? `<path d="${sector(drawA())}"/>` : `<circle r="${R}"/>`) + `</clipPath></defs>` +
+      `<g clip-path="url(#${pre})"><g class="live" transform="rotate(${wedge ? f(-ax) : turn()})">${strokeMarkup(d, -1, pre)}</g></g>`;
+    $('editorInk').innerHTML = ink('inkE', !whole);
+    $('miniInk').innerHTML = $('mini').hidden ? '' : ink('inkP', whole);
+    inkPaths = [...document.querySelectorAll('.ink .live path')];
+  }
+  function inkDraw() {
+    cancelAnimationFrame(inkQueued); inkQueued = 0;
+    if (!penDraft) return;
+    const d = openPath(penDraft.pts);
+    for (const p of inkPaths) p.setAttribute('d', d);
+  }
+  function inkSoon() { if (!inkQueued) inkQueued = requestAnimationFrame(inkDraw); }
+  function inkClear() {
+    cancelAnimationFrame(inkQueued); inkQueued = 0;
+    if (!inkPaths.length) return;
+    inkPaths = [];
+    $('editorInk').innerHTML = $('miniInk').innerHTML = '';
+  }
+  // Add one finished stroke to both pictures without rebuilding them
+  function addStroke(d, i) {
     for (const pre of ['maskD', 'maskM']) {
       const g = $(pre + '-draft');
-      if (g) g.innerHTML = penDraft ? strokeMarkup(penDraft, -1, pre) : '';
+      if (g) g.insertAdjacentHTML('beforebegin', strokeMarkup(d, i, pre));
     }
+    $('undo').disabled = false; $('redo').disabled = true; $('clear').disabled = false;
   }
 
+  let saveQueued = 0;
   function save() {
+    clearTimeout(saveQueued); saveQueued = 0;
     state.mode = mode;
     try { localStorage.setItem(STORE, JSON.stringify(state)); } catch {}
   }
+
+  // Writing the whole design to storage is put off until the pen has been idle a moment
+  function saveSoon() { clearTimeout(saveQueued); saveQueued = setTimeout(save, 400); }
+  window.addEventListener('pagehide', () => { if (saveQueued) save(); });
 
   // ---- History
   const snapshot = () => JSON.stringify({ shapes: state.shapes, drawings: state.drawings });
@@ -1106,7 +1214,7 @@
     draft = null; dragging = false; curvePhase = 0;
     save(); render();
   }
-  function cancelDraft() { draft = null; penDraft = null; dragging = false; curvePhase = 0; }
+  function cancelDraft() { draft = null; penDraft = null; inkClear(); dragging = false; curvePhase = 0; }
   function removeShape(i) {
     if (i < 0 || i >= state.shapes.length) return;
     pushHistory();
@@ -1183,10 +1291,10 @@
     }
     anchor = p;
     penDraft = {
-      pts: [toSheet(p)], color: state.penColor, w: state.penW,
+      pts: [toSheet(p)], color: state.penColor, w: penUnits(),
       n: state.drawN, all: drawAll(), mirror: drawAll() && state.drawMirror, axis: wedgeAxis(home),
     };
-    renderPenDraft();
+    inkStart();
   }
   function penMove(e) {
     // Rubbing the eraser over lines removes them; the pointer is captured, so look up what is under it
@@ -1194,23 +1302,33 @@
     if (!penDraft) return;
     if (tool === 'stroke') penDraft.pts[1] = toSheet(constrain(anchor, rawPoint(e), e));
     else {
-      const p = toSheet(rawPoint(e));
-      if (dist(p, penDraft.pts[penDraft.pts.length - 1]) <= 2) return;
-      penDraft.pts.push(p);
+      // Take every sample the pen reported since the last event, not just the latest
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+      const m = editor.getScreenCTM().inverse(), ax = wholeView() ? -turn() : wedgeAxis(homeWedge());
+      let added = false;
+      for (const ev of evs.length ? evs : [e]) {
+        const q = rot({ x: ev.clientX * m.a + ev.clientY * m.c + m.e, y: ev.clientX * m.b + ev.clientY * m.d + m.f }, ax);
+        const p = { x: f(q.x), y: f(q.y) };
+        if (dist(p, penDraft.pts[penDraft.pts.length - 1]) <= 2) continue;
+        penDraft.pts.push(p); added = true;
+      }
+      if (!added) return;
     }
-    renderPenDraft();
+    inkSoon();
   }
   function penEnd() {
     erasing = false;
     if (!penDraft) return;
     const d = penDraft;
     penDraft = null;
-    if (tool === 'stroke' && (d.pts.length < 2 || dist(d.pts[0], d.pts[1]) < 2)) { render(); return; }
-    if (!onPaper(d)) { render(); return; }
+    if (tool === 'stroke' && (d.pts.length < 2 || dist(d.pts[0], d.pts[1]) < 2)) { inkClear(); return; }
+    if (!onPaper(d)) { inkClear(); return; }
     d.pts = simplify(d.pts, 1.2);
     pushHistory();
     state.drawings.push(d);
-    save(); render();
+    addStroke(d, state.drawings.length - 1);
+    inkClear();
+    saveSoon();
   }
 
   // ---- Pointer events
@@ -1307,12 +1425,12 @@
       if (activeHandle) {
         if (!moveStarted) { pushHistory(); moveStarted = true; }
         applyHandle(state.shapes[selected], activeHandle, point(e, state.shapes[selected]));
-        render(); return;
+        renderSoon(); return;
       }
       const p = rawPoint(e), dx = p.x - moveLast.x, dy = p.y - moveLast.y;
       if (!moveStarted) { if (Math.hypot(dx, dy) < 2) return; pushHistory(); moveStarted = true; }
       moveShape(state.shapes[selected], dx, dy);
-      moveLast = p; render(); return;
+      moveLast = p; renderSoon(); return;
     }
     if (!draft) return;
     let p = point(e);
@@ -1343,7 +1461,7 @@
         }
       }
     } else return;
-    render();
+    renderSoon();
   });
 
   function pointerEnd(e) {
@@ -1415,15 +1533,18 @@
     // Kid mode always picks from swatches, never the browser's colour picker
     const swatches = state.colorCount ? colors() : state.kid ? state.palette : [];
     $('swatchOpt').hidden = !swatches.length;
-    for (const b of $('sizes').children) b.setAttribute('aria-pressed', +b.dataset.size === state.penW);
     $('swatches').replaceChildren(...swatches.map((c, i) => h('button', {
       type: 'button', class: 'swatch', 'data-color': c, style: `background:${c}`,
       'aria-label': `Colour ${i + 1}`, 'aria-pressed': String(c === state.penColor),
     })));
     $('foldLines').checked = state.foldLines;
     $('square').checked = state.square;
-    $('penW').value = state.penW;
-    $('penWVal').textContent = state.penW;
+    const ps3 = state.print;
+    // Pen sizes are millimetres on the 3D print, each wide enough to print
+    $('sizes').replaceChildren(...PEN_SIZES.map(([mm, name]) => h('button', {
+      type: 'button', 'data-size': mm, title: `${name} · ${mm} mm`, 'aria-label': `${name} pen`, 'aria-pressed': String(mm === state.penMM),
+    }, h('i', { style: `width:${penDot(mm)}px;height:${penDot(mm)}px` }))));
+    $('sizeBtn').title = `Line size. Sizes are for the 3D print, which is ${fmt(ps3.size)} ${ps3.unit} across; change that in Menu, 3D print`;
 
     const n = state.drawN, dn = $('drawN'), dw = $('drawWedge');
     dn.length = 0;
@@ -1453,7 +1574,7 @@
     $('unit').value = state.unit;
     const p = paperSize(), across = Math.min(p.w, p.h);
     $('paperInfo').innerHTML = `Dashed outline: <b>${p.name}</b> paper, ${fmt(p.w)} × ${fmt(p.h)} ${p.unit}. ` +
-      `The snowflake is <b>${fmt(across)} ${p.unit}</b> across`;
+      `The snowflake is <b>${fmt(across)} ${p.unit}</b> across on paper, <b>${fmt(ps3.size)} ${ps3.unit}</b> as a 3D print`;
     refreshBar();
   }
 
@@ -1495,6 +1616,7 @@
     if (b) openPick(b.parentElement.querySelector('.pop'));
   });
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.pick')) openPick(null); });
+  const penDot = mm => f(5 + (mm - 0.5) * 5);
   function refreshBar() {
     for (const p of document.querySelectorAll('.pick[data-select]')) {
       const sel = $(p.dataset.select), [btn, pop] = p.children, cur = sel.selectedOptions[0];
@@ -1507,8 +1629,7 @@
       b.setAttribute('aria-pressed', $(b.dataset.check).checked);
       b.disabled = $(b.dataset.check).disabled;
     }
-    const dot = Math.min(30, Math.max(5, state.penW * 1.65));
-    $('sizeBtn').firstChild.style.cssText = `width:${dot}px;height:${dot}px`;
+    $('sizeBtn').firstChild.style.cssText = `width:${penDot(state.penMM)}px;height:${penDot(state.penMM)}px`;
     $('slotBtn').replaceChildren(h('small', null, 'Slot'), String(state.width));
     $('pageBtn').replaceChildren(h('small', null, 'Page'), paperSize().name);
   }
@@ -1550,11 +1671,10 @@
   });
   $('foldLines').addEventListener('change', e => { state.foldLines = e.target.checked; save(); render(); });
   $('square').addEventListener('change', e => { state.square = e.target.checked; save(); render(); });
-  $('penW').addEventListener('input', e => { state.penW = +e.target.value; save(); syncControls(); });
   $('sizes').addEventListener('click', e => {
     const b = e.target.closest('[data-size]');
     if (!b) return;
-    state.penW = +b.dataset.size;
+    state.penMM = +b.dataset.size;
     if (tool === 'erase') setTool('pen');
     openPick(null);
     syncControls(); save();
@@ -1590,6 +1710,22 @@
     syncControls(); save(); render();
   });
 
+  // ---- Full page: the working panel fills the window, and the screen where the browser allows
+  const isFull = () => document.body.classList.contains('full');
+  function setFull(on) {
+    document.body.classList.toggle('full', on);
+    $('full').setAttribute('aria-pressed', on);
+    const root = document.documentElement;
+    try {
+      if (on && !document.fullscreenElement && root.requestFullscreen) root.requestFullscreen().catch(() => {});
+      else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    } catch {}
+    render(); // handle sizes depend on the size of the canvas
+  }
+  $('full').addEventListener('click', () => setFull(!isFull()));
+  // Leaving the browser's full screen (Esc, a swipe) leaves full page too
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && isFull()) setFull(false); });
+
   // ---- Dialogs
   function h(tag, props, ...kids) {
     const el = document.createElement(tag);
@@ -1615,7 +1751,7 @@
         if (v !== undefined) close(v);
       };
       const main = buttons.find(b => b.kind === 'primary' || b.kind === 'danger');
-      const dlg = h('dialog', { class: 'dlg' + (wide ? ' wide' : '') },
+      const dlg = h('dialog', { class: 'dlg' + (wide ? ' wide' : '') + (wide === 'p3' ? ' p3w' : '') },
         h('form', { onsubmit: e => { e.preventDefault(); if (main) press(main); } },
           h('h2', null, title),
           h('div', { class: 'body' }, typeof content === 'function' ? content(close) : content),
@@ -1695,7 +1831,7 @@
     app: 'snowflake-maker', version: 2, name: state.name, fold: state.fold,
     paper: state.paper, customW: state.customW, customH: state.customH, unit: state.unit,
     drawN: state.drawN, drawMirror: state.drawMirror,
-    shapes: state.shapes, drawings: state.drawings,
+    shapes: state.shapes, drawings: state.drawings, print: state.print,
   });
   function readLib() {
     try { const l = JSON.parse(localStorage.getItem(LIB)); return Array.isArray(l) ? l.filter(d => d && typeof d.name === 'string') : []; } catch { return []; }
@@ -1705,7 +1841,9 @@
   }
   const inLib = name => readLib().find(d => d.name === name);
   const isEmpty = () => !state.shapes.length && !state.drawings.length;
-  const isDirty = () => !isEmpty() && JSON.stringify(inLib(state.name)) !== JSON.stringify(design());
+  // A design saved before 3D printing was added is compared as if it had the usual print settings
+  const withPrint = d => d && { ...d, print: cleanPrint(d.print) };
+  const isDirty = () => !isEmpty() && JSON.stringify(withPrint(inLib(state.name))) !== JSON.stringify(design());
 
   function openDesign(d) {
     pushHistory();
@@ -1941,6 +2079,7 @@
       ['Fold', 'Fold a sheet in half, then into thirds around the middle of the fold to get a 60° wedge. Fold that in half once more for the 30° wedge.'],
       ['Cut', 'In Cut mode, draw the shapes to cut out of the folded paper. Anything a cut separates from the middle falls away, so the outermost cut shapes the edge of the snowflake.'],
       ['Draw', 'In Draw mode, decorate the snowflake with the pen. Choose how many wedges to split it into, then draw on one wedge or on all of them at once. Drawings are printed, not cut.'],
+      ['3D print', 'Choose 3D print from the menu to make the snowflake as a flat ornament in several colours: your drawings on one side, a name on each wedge and snowflakes on the other, with a reinforced hole to hang it by. It downloads as a 3MF with each colour assigned to a tool.'],
       ['Print', 'Print the fold-and-cut sheet to fold and cut the printed page itself, or print the cutting template and lay it on paper you have already folded, tip at the centre. Cut away the shaded areas through all layers.'],
     ];
     return dialog({
@@ -1962,8 +2101,6 @@
       kidFloor = undoStack.length; redoStack.length = 0;
       if (mode !== 'draw') setMode('draw');
       setTool('pen');
-      // Land on one of the three pen sizes a child can choose between
-      state.penW = [3, 8, 16].reduce((a, b) => Math.abs(b - state.penW) < Math.abs(a - state.penW) ? b : a);
     }
     syncControls(); save(); render();
     if (on) toast('Kid mode is on. Grown-ups: hold the lock to leave');
@@ -2019,10 +2156,817 @@
     if (state.kid || e.target.closest('svg.canvas, button')) e.preventDefault();
   });
 
+  // ---- 3D print: a flat, two-sided ornament in several colours, as a 3MF
+  // One face carries the drawings, the other a word on each wedge and a
+  // scattering of snowflakes. Each colour is its own part, assigned to a tool.
+  // Both faces are worked out as pictures (one pixel a twentieth of a
+  // millimetre), tidied so nothing is too small to print, then traced and
+  // given thickness. A solid layer of the paper colour between the faces stops
+  // one side showing through the other.
+  const printBlades = () => state.drawN > 1
+    ? Array.from({ length: state.drawN }, (_, j) => wedgeAxis(j))
+    : Array.from({ length: 360 / state.fold }, (_, k) => k * state.fold);
+  function nearestTool(color) {
+    const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+    const a = rgb(color);
+    let best = 0, bd = Infinity;
+    state.print.tools.forEach((t, i) => {
+      const b = rgb(t), d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+  // Tools other than the paper's; words and snowflakes are printed in these
+  const inkTools = () => state.print.tools.map((_, i) => i).filter(i => i !== state.print.base);
+  function textTool(j) {
+    const pr = state.print, inks = inkTools(), t = pr.textTools[j];
+    if (Number.isInteger(t) && inks.includes(t)) return t;
+    const rest = inks.filter(i => i !== pr.flakeTool);
+    return (rest.length ? rest : inks)[j % (rest.length || inks.length)];
+  }
+  const flakeTool = () => inkTools().includes(state.print.flakeTool) ? state.print.flakeTool : inkTools()[0];
+  // Fill the tools from the colours used most in the drawing
+  function toolsFromDrawing() {
+    const pr = state.print, use = new Map();
+    for (const d of state.drawings) use.set(d.color, (use.get(d.color) || 0) + d.pts.length * (d.all ? d.n : 1));
+    const found = [...use.keys()].filter(c => c.toLowerCase() !== pr.tools[pr.base].toLowerCase()).sort((a, b) => use.get(b) - use.get(a));
+    const spare = ['#111111', '#b51a00', '#2f9e44', '#1c7ed6', '#f08c00', '#7048e8', '#0c8599'];
+    const want = [...found, ...spare.filter(c => !found.includes(c))];
+    pr.tools = pr.tools.map((c, i) => i === pr.base ? c : want.shift());
+  }
+
+  let fontsAsked = null;
+  function loadFonts() {
+    if (!fontsAsked) fontsAsked = new Promise(done => {
+      const web = PRINT_FONTS.filter(f => f.web);
+      const link = h('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?' + web.map(f => 'family=' + f.web).join('&') + '&display=swap' });
+      const wait = ms => new Promise(r => setTimeout(r, ms));
+      link.onload = () => Promise.race([Promise.all(web.map(f => document.fonts.load(`${f.weight} 40px "${f.name}"`))), wait(4000)]).then(done, done);
+      link.onerror = done;
+      document.head.append(link);
+      setTimeout(done, 6000);
+    });
+    return fontsAsked;
+  }
+  function fontCSS(px) {
+    const f = PRINT_FONTS.find(f => f.name === state.print.font) || PRINT_FONTS[0];
+    return f.web ? `${f.weight} ${px}px "${f.name}", Georgia, serif` : `800 ${px}px system-ui, "Segoe UI", Arial, sans-serif`;
+  }
+  // Lines of text as a tight picture, em pixels to the em
+  function textBitmap(lines, em) {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d', { willReadFrequently: true });
+    c.font = fontCSS(em);
+    const ms = lines.map(t => c.measureText(t)), pad = 3, gap = em * 0.12;
+    const hs = ms.map(m => Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+    const ws = ms.map(m => Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight));
+    const w = Math.max(1, ...ws) + 2 * pad, hh = hs.reduce((a, b) => a + b, 0) + gap * (lines.length - 1) + 2 * pad;
+    cv.width = w; cv.height = Math.ceil(hh);
+    c.font = fontCSS(em); c.fillStyle = '#fff';
+    let y = pad;
+    lines.forEach((t, i) => {
+      c.fillText(t, (w - ws[i]) / 2 + ms[i].actualBoundingBoxLeft, y + ms[i].actualBoundingBoxAscent);
+      y += hs[i] + gap;
+    });
+    const img = c.getImageData(0, 0, cv.width, cv.height).data, a = new Uint8Array(cv.width * cv.height);
+    for (let i = 0; i < a.length; i++) a[i] = img[i * 4 + 3];
+    return { w: cv.width, h: cv.height, a };
+  }
+
+  // Distance from every pixel to the nearest set pixel, in thirds of a pixel
+  // (a 3-4 chamfer: two sweeps, close enough to round for the sizes used here)
+  function distTo(set, W, H) {
+    const N = W * H, d = new Uint16Array(N), F = 60000;
+    for (let i = 0; i < N; i++) d[i] = set[i] ? 0 : F;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      let v = d[i];
+      if (!v) continue;
+      if (x && d[i - 1] + 3 < v) v = d[i - 1] + 3;
+      if (y) {
+        if (d[i - W] + 3 < v) v = d[i - W] + 3;
+        if (x && d[i - W - 1] + 4 < v) v = d[i - W - 1] + 4;
+        if (x < W - 1 && d[i - W + 1] + 4 < v) v = d[i - W + 1] + 4;
+      }
+      d[i] = v;
+    }
+    for (let y = H - 1, i = N - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--, i--) {
+      let v = d[i];
+      if (!v) continue;
+      if (x < W - 1 && d[i + 1] + 3 < v) v = d[i + 1] + 3;
+      if (y < H - 1) {
+        if (d[i + W] + 3 < v) v = d[i + W] + 3;
+        if (x < W - 1 && d[i + W + 1] + 4 < v) v = d[i + W + 1] + 4;
+        if (x && d[i + W - 1] + 4 < v) v = d[i + W - 1] + 4;
+      }
+      d[i] = v;
+    }
+    return d;
+  }
+  const not = m => { const o = new Uint8Array(m.length); for (let i = 0; i < m.length; i++) o[i] = m[i] ? 0 : 1; return o; };
+  function flipX(a, W, H) {
+    const o = new a.constructor(a.length);
+    for (let y = 0; y < H; y++) for (let x = 0, r = y * W; x < W; x++) o[r + x] = a[r + W - 1 - x];
+    return o;
+  }
+  function mulberry(seed) {
+    let a = seed >>> 0;
+    return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  const tick = () => new Promise(r => setTimeout(r, 0));
+
+  // Parts of a colour too fine to print are handed to whatever surrounds them
+  function tidyFace(lab, sil, W, H, PX, nTools) {
+    const N = W * H, r = Math.round(0.18 * PX * 3), minArea = 0.12 * PX * PX;
+    const out = new Uint8Array(N).fill(255), stack = new Int32Array(N), seen = new Uint8Array(N);
+    for (let t = 0; t < nTools; t++) {
+      const m = new Uint8Array(N);
+      let any = false;
+      for (let i = 0; i < N; i++) if (sil[i] && lab[i] === t) { m[i] = 1; any = true; }
+      if (!any) continue;
+      const far = distTo(not(m), W, H), core = new Uint8Array(N);
+      for (let i = 0; i < N; i++) core[i] = far[i] > r ? 1 : 0;
+      // specks: pieces of the core that are still tiny
+      seen.fill(0);
+      for (let i0 = 0; i0 < N; i0++) {
+        if (!core[i0] || seen[i0]) continue;
+        let sp = 0, n = 0;
+        stack[sp++] = i0; seen[i0] = 1;
+        const first = sp - 1;
+        for (let q = first; q < sp; q++) {
+          const i = stack[q], x = i % W;
+          n++;
+          if (x && core[i - 1] && !seen[i - 1]) { seen[i - 1] = 1; stack[sp++] = i - 1; }
+          if (x < W - 1 && core[i + 1] && !seen[i + 1]) { seen[i + 1] = 1; stack[sp++] = i + 1; }
+          if (i >= W && core[i - W] && !seen[i - W]) { seen[i - W] = 1; stack[sp++] = i - W; }
+          if (i < N - W && core[i + W] && !seen[i + W]) { seen[i + W] = 1; stack[sp++] = i + W; }
+        }
+        // the core is the shape shrunk by r all round, so judge it by the shape it stands for
+        const side = Math.sqrt(n) + 2 * r / 3;
+        if (side * side < minArea) for (let q = 0; q < sp; q++) core[stack[q]] = 0;
+      }
+      const near = distTo(core, W, H);
+      for (let i = 0; i < N; i++) if (m[i] && near[i] <= 2 * r + 2) out[i] = t;
+    }
+    // whatever is left over takes the colour of the nearest kept pixel
+    let head = 0, tail = 0;
+    for (let i = 0; i < N; i++) if (sil[i] && out[i] !== 255) stack[tail++] = i;
+    while (head < tail) {
+      const i = stack[head++], x = i % W, v = out[i];
+      if (x && sil[i - 1] && out[i - 1] === 255) { out[i - 1] = v; stack[tail++] = i - 1; }
+      if (x < W - 1 && sil[i + 1] && out[i + 1] === 255) { out[i + 1] = v; stack[tail++] = i + 1; }
+      if (i >= W && sil[i - W] && out[i - W] === 255) { out[i - W] = v; stack[tail++] = i - W; }
+      if (i < N - W && sil[i + W] && out[i + W] === 255) { out[i + W] = v; stack[tail++] = i + W; }
+    }
+    for (let i = 0; i < N; i++) if (out[i] === 255) out[i] = state.print.base;
+    return out;
+  }
+
+  // Both faces of the ornament as pictures. PX is pixels per millimetre.
+  // Faces are W x H arrays holding a tool number per pixel; "sil" marks where
+  // there is ornament at all. The back is as seen from the back.
+  async function buildFaces(PX, fine, say = () => {}) {
+    const pr = state.print, S = printMM(), mpu = S / (2 * R), k = PX * mpu;
+    const topM = pr.hole ? 9 : 2;
+    const W = Math.round((S + 4) * PX) | 1, H = Math.round((S + 2 + topM) * PX), N = W * H;
+    const cx = (W - 1) / 2, cy = Math.round((topM + S / 2) * PX);
+    const blades = printBlades(), n = blades.length, hang = blades[Math.min(pr.holeWedge, n - 1)];
+    const base = pr.base, notes = [];
+
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const c = cv.getContext('2d', { willReadFrequently: true });
+    const grab = ch => { const img = c.getImageData(0, 0, W, H).data, o = new Uint8Array(N); for (let i = 0; i < N; i++) o[i] = img[i * 4 + ch]; return o; };
+    async function raster(inner) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-(cx + .5) / k} ${-(cy + .5) / k} ${W / k} ${H / k}" width="${W}" height="${H}">` +
+        `<rect x="-5000" y="-5000" width="10000" height="10000" fill="#000"/><g transform="rotate(${f(-hang)})">${inner}</g></svg>`;
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, W, H);
+        c.drawImage(img, 0, 0, W, H);
+        return grab(0);
+      } finally { URL.revokeObjectURL(url); }
+    }
+
+    // ---- Front: the paper and the drawings, one picture per tool
+    say('Drawing the front');
+    const minW = MIN_LINE / mpu;
+    let thin = 0;
+    const ds = state.drawings.map(d => { if (d.w < minW - 1e-6) thin++; return { ...d, w: Math.max(d.w, minW), tool: nearestTool(d.color) }; });
+    if (thin) notes.push(`${thin} drawn line${thin === 1 ? ' was' : 's were'} thinner than ${MIN_LINE} mm and ${thin === 1 ? 'has' : 'have'} been thickened to print.`);
+    const sil0 = await raster(snowflakeMarkup(state.shapes, 'p3', '#fff'));
+    for (let i = 0; i < N; i++) sil0[i] = sil0[i] > 127 ? 1 : 0;
+    const front = new Uint8Array(N).fill(base);
+    if (ds.length) {
+      const only = t => snowflakeMarkup(state.shapes, 'p3', t === base ? '#fff' : '#000', ds.map(d => ({ ...d, color: d.tool === t ? '#fff' : '#000' })));
+      const best = await raster(only(base));
+      for (const t of [...new Set(ds.map(d => d.tool))].filter(t => t !== base)) {
+        const v = await raster(only(t));
+        for (let i = 0; i < N; i++) if (v[i] > best[i]) { best[i] = v[i]; front[i] = t; }
+        await tick();
+      }
+    }
+
+    // ---- The loop it hangs from: a ring on the top wedge, with a broad foot
+    const sil = sil0.slice(), collar = new Uint8Array(N);
+    if (pr.hole) {
+      const X = Math.round(cx);
+      let top = -1;
+      for (let y = 0; y < cy; y++) if (sil0[y * W + X]) { top = y; break; }
+      if (top < 0) notes.push('There is no paper at the top of the snowflake to hang it from, so the hole was left out.');
+      else {
+        const ly = Math.round(top - 1.0 * PX), mm = v => v * PX;
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, W, H);
+        c.fillStyle = '#fff';
+        c.beginPath(); c.arc(X + .5, ly + .5, mm(HANG.ring / 2), 0, 7); c.fill();
+        c.beginPath();
+        c.moveTo(X + .5 - mm(4.2), ly); c.lineTo(X + .5 + mm(4.2), ly);
+        c.lineTo(X + .5 + mm(8.5), top + mm(3.2)); c.lineTo(X + .5 - mm(8.5), top + mm(3.2));
+        c.fill();
+        const tab = grab(3);
+        // round the corners where the foot meets the snowflake, close to the loop only
+        const x0 = Math.max(0, Math.round(X - mm(16))), x1 = Math.min(W, Math.round(X + mm(16)));
+        const y0 = Math.max(0, Math.round(ly - mm(8))), y1 = Math.min(H, Math.round(ly + mm(16)));
+        const w2 = x1 - x0, h2 = y1 - y0, win = new Uint8Array(w2 * h2);
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) win[(y - y0) * w2 + x - x0] = sil0[y * W + x] || tab[y * W + x] > 127 ? 1 : 0;
+        const rr = Math.round(mm(2.5) * 3), grown = distTo(win, w2, h2), big = new Uint8Array(w2 * h2);
+        for (let i = 0; i < big.length; i++) big[i] = grown[i] <= rr ? 0 : 1;   // set where NOT grown
+        const back = distTo(big, w2, h2);
+        const inR = (x, y, r) => (x - X) * (x - X) + (y - ly) * (y - ly) <= r * r;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          const i = y * W + x, j = (y - y0) * w2 + x - x0;
+          const edge = x - x0 < 2 || x1 - x < 3 || y - y0 < 2 || y1 - y < 3;
+          const on = win[j] || (!edge && back[j] > rr && inR(x, y, mm(13)));
+          if (inR(x, y, mm(HANG.hole / 2))) { sil[i] = 0; continue; }
+          if (on && !sil0[i]) { sil[i] = 1; front[i] = base; }
+          if (inR(x, y, mm(HANG.hole / 2 + 1.6))) { collar[i] = 1; if (sil[i]) front[i] = base; }
+        }
+      }
+    }
+    for (let i = 0; i < N; i++) if (!sil[i]) front[i] = base;
+
+    // ---- Back: words and snowflakes, drawn as seen from the back
+    say('Lettering the back');
+    const silB = flipX(sil, W, H), sil0B = flipX(sil0, W, H), collarB = flipX(collar, W, H);
+    const back = new Uint8Array(N).fill(base);
+    const words = blades.map((_, j) => (pr.texts[j] || '').split('/').map(s => s.trim()).filter(Boolean));
+    const density = pr.flakes;
+    if (words.some(l => l.length) || density) {
+      if (words.some(l => l.length)) await loadFonts();
+      const keepOff = new Uint8Array(N);   // where words may not go
+      for (let i = 0; i < N; i++) keepOff[i] = sil0B[i] && !collarB[i] ? 0 : 1;
+      const room = distTo(keepOff, W, H);  // how far inside the usable paper each pixel is
+      const margin = 1.3 * PX, halfA = Math.PI / n;
+      const ang = (x, y) => Math.atan2(x - cx, -(y - cy));          // clockwise from straight up
+      const turnTo = (a, phi) => { let d = a - phi; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; };
+      const free = (x, y, phi) => {
+        const xi = Math.round(x), yi = Math.round(y);
+        if (xi < 0 || yi < 0 || xi >= W || yi >= H || room[yi * W + xi] < margin * 3) return false;
+        if (n < 2) return true;
+        const r = Math.hypot(x - cx, y - cy);
+        return Math.abs(turnTo(ang(x, y), phi)) + margin / Math.max(r, 1) <= halfA;
+      };
+      const Rpx = S / 2 * PX;
+      // phi: where the wedge sits seen from the back. Words on the upper half
+      // read with their tops outward, on the lower half with their tops inward.
+      const jobs = [];
+      words.forEach((lines, j) => {
+        if (!lines.length) return;
+        const deg = mod(-(blades[j] - hang), 360), phi = deg * Math.PI / 180;
+        const outward = deg <= 90 || deg >= 270;
+        const m = textBitmap(lines, 64);
+        jobs.push({ j, lines, phi, outward, curved: lines.length === 1 && n > 1, wr: m.w / 64, hr: m.h / 64 });
+      });
+      const sizes = [];
+      for (let s = 0.15 * S; s >= 0.025 * S; s *= 0.96) sizes.push(s * PX);   // em in pixels, largest first
+      // Curved: the word bends round the centre. Which radii does it fit at, for a given size?
+      const fitsCurved = (job, em, r0) => {
+        const w = job.wr * em, hh = job.hr * em, aw = w / 2 / r0;
+        if (job.outward ? r0 + hh / 2 > Rpx : false) return false;
+        for (let ia = 0; ia <= 16; ia++) for (let ir = 0; ir <= 4; ir++) {
+          const a = job.phi + aw * (ia / 8 - 1), r = r0 + hh * (ir / 4 - .5);
+          if (!free(cx + r * Math.sin(a), cy - r * Math.cos(a), job.phi)) return false;
+        }
+        return true;
+      };
+      const radii = [];
+      for (let r = 0.94; r >= 0.25; r -= 0.01) radii.push(r * Rpx);
+      const curved = jobs.filter(jb => jb.curved);
+      let em = 0;
+      for (const jb of curved) {
+        jb.em = 0;
+        for (const s of sizes) if (radii.some(r => fitsCurved(jb, s, r))) { jb.em = s; break; }
+      }
+      const fitting = curved.filter(jb => jb.em);
+      if (fitting.length) em = Math.min(...fitting.map(jb => jb.em)) * 0.97;
+      for (const jb of curved) {
+        if (!jb.em) { notes.push(`“${jb.lines[0]}” does not fit on its wedge and was left out.`); continue; }
+        const ok = radii.filter(r => fitsCurved(jb, em, r)), want = 0.78 * Rpx;
+        jb.em = em; jb.r0 = ok.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a, ok[0]);
+      }
+      // Straight: a block of lines across the wedge, centred on its middle
+      const place = (job, r, u, v) => { // a point of the block, u along the text and v down it, to the page
+        const rot = job.outward ? job.phi : job.phi + Math.PI, cs = Math.cos(rot), sn = Math.sin(rot);
+        return [cx + r * Math.sin(job.phi) + u * cs - v * sn, cy - r * Math.cos(job.phi) + u * sn + v * cs];
+      };
+      const fitsStraight = (job, e, r) => {
+        const w = job.wr * e, hh = job.hr * e;
+        for (let iu = 0; iu <= 10; iu++) for (let iv = 0; iv <= 6; iv++) {
+          const p = place(job, r, w * (iu / 10 - .5), hh * (iv / 6 - .5));
+          if (!free(p[0], p[1], job.phi)) return false;
+        }
+        return true;
+      };
+      for (const jb of jobs.filter(jb => !jb.curved)) {
+        jb.em = 0;
+        for (const s of sizes) {
+          const ok = radii.filter(r => fitsStraight(jb, s * 0.97, r));
+          if (ok.length) { jb.em = s * 0.97; jb.r0 = ok[ok.length >> 1]; break; }
+        }
+        if (!jb.em) notes.push(`“${jb.lines.join(' ')}” does not fit on its wedge and was left out.`);
+      }
+      // Put the letters on the page
+      for (const jb of jobs) {
+        if (!jb.em) continue;
+        const m = textBitmap(jb.lines, jb.em), tool = textTool(jb.j), reach = jb.r0 + Math.hypot(m.w, m.h);
+        const rot = jb.outward ? jb.phi : jb.phi + Math.PI, cs = Math.cos(rot), sn = Math.sin(rot);
+        const ox = cx + jb.r0 * Math.sin(jb.phi), oy = cy - jb.r0 * Math.cos(jb.phi);
+        const x0 = Math.max(0, Math.floor(cx - reach)), x1 = Math.min(W, Math.ceil(cx + reach));
+        const y0 = Math.max(0, Math.floor(cy - reach)), y1 = Math.min(H, Math.ceil(cy + reach));
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          let u, v;
+          if (jb.curved) {
+            const r = Math.hypot(x - cx, y - cy);
+            if (Math.abs(r - jb.r0) > m.h / 2) continue;
+            const a = turnTo(ang(x, y), jb.phi);
+            if (Math.abs(a) > 1.2) continue;
+            u = m.w / 2 + (jb.outward ? a : -a) * jb.r0;
+            v = m.h / 2 + (jb.outward ? jb.r0 - r : r - jb.r0);
+          } else {
+            const dx = x - ox, dy = y - oy;
+            u = m.w / 2 + dx * cs + dy * sn; v = m.h / 2 - dx * sn + dy * cs;
+          }
+          const ui = Math.round(u), vi = Math.round(v);
+          if (ui < 0 || vi < 0 || ui >= m.w || vi >= m.h || m.a[vi * m.w + ui] < 128) continue;
+          if (silB[y * W + x]) back[y * W + x] = tool;
+        }
+        await tick();
+      }
+
+      // Snowflakes in the space the words leave, biggest first, never touching
+      if (density && inkTools().length) {
+        const q = Math.max(1, Math.round(PX / 5)), Wq = Math.ceil(W / q), Hq = Math.ceil(H / q), Pq = PX / q;
+        const taken = new Uint8Array(N);
+        for (let i = 0; i < N; i++) taken[i] = back[i] !== base || collarB[i] ? 1 : 0;
+        const fromWords = distTo(taken, W, H), fromEdge = distTo(not(silB), W, H);
+        const open = new Uint8Array(Wq * Hq);   // set where a snowflake may not be centred
+        for (let y = 0; y < Hq; y++) for (let x = 0; x < Wq; x++) {
+          const i = Math.min(H - 1, y * q + (q >> 1)) * W + Math.min(W - 1, x * q + (q >> 1));
+          open[y * Wq + x] = fromWords[i] > 1.5 * PX * 3 && fromEdge[i] > 0.9 * PX * 3 ? 0 : 1;
+        }
+        const fs = Math.min(2, Math.max(0.5, S / 101.6)), RMAX = 5.2 * fs, RMIN = 1.7;
+        const gap = (7.5 - 0.65 * density) * Math.sqrt(fs), rnd = mulberry(pr.seed), tool = flakeTool();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(0, 0, W, H);
+        c.strokeStyle = '#fff'; c.lineCap = 'butt';
+        for (let count = 0; count < 90; count++) {
+          const d = distTo(open, Wq, Hq);
+          let dmax = 0;
+          for (let i = 0; i < d.length; i++) if (d[i] > dmax) dmax = d[i];
+          const far = dmax / 3 / Pq;                   // mm of clear space at the best spot
+          if (far < RMIN) break;
+          const good = Math.min(far, RMAX) * 0.93 * 3 * Pq, spots = [];
+          for (let i = 0; i < d.length; i++) if (d[i] >= good) spots.push(i);
+          const at = spots[Math.floor(rnd() * spots.length)], xq = at % Wq, yq = (at - xq) / Wq;
+          const rr = Math.max(RMIN, Math.min(d[at] / 3 / Pq, RMAX) * (0.82 + 0.18 * rnd()));
+          const fx = xq * q + (q >> 1) + .5, fy = yq * q + (q >> 1) + .5, spin = rnd() * Math.PI / 3;
+          const lw = Math.max(0.62, 0.125 * rr) * PX, arm = rr * PX - lw / 2;
+          const twigs = rr < 3.4 ? [] : rr < 4.3 ? [[0.58, 0.34]] : [[0.45, 0.36], [0.74, 0.24]];
+          c.lineWidth = lw;
+          c.beginPath();
+          for (let a = 0; a < 6; a++) {
+            const t = spin + a * Math.PI / 3, dx = Math.sin(t), dy = -Math.cos(t);
+            c.moveTo(fx, fy); c.lineTo(fx + dx * arm, fy + dy * arm);
+            for (const [at2, len] of twigs) for (const sg of [-1, 1]) {
+              const t2 = t + sg * Math.PI / 3, bx = fx + dx * arm * at2, by = fy + dy * arm * at2;
+              c.moveTo(bx, by); c.lineTo(bx + Math.sin(t2) * arm * len, by - Math.cos(t2) * arm * len);
+            }
+          }
+          c.stroke();
+          const clear = (rr + gap + RMIN * 0.6) * Pq, cl2 = clear * clear;
+          for (let y = Math.max(0, Math.floor(yq - clear)); y <= Math.min(Hq - 1, Math.ceil(yq + clear)); y++)
+            for (let x = Math.max(0, Math.floor(xq - clear)); x <= Math.min(Wq - 1, Math.ceil(xq + clear)); x++)
+              if ((x - xq) * (x - xq) + (y - yq) * (y - yq) <= cl2) open[y * Wq + x] = 1;
+        }
+        const fl = grab(3);
+        for (let i = 0; i < N; i++) if (fl[i] > 127 && back[i] === base && silB[i] && !collarB[i]) back[i] = tool;
+      }
+    }
+
+    let faces = { front, back };
+    if (fine) {
+      say('Tidying up small details');
+      await tick();
+      faces.front = tidyFace(front, sil, W, H, PX, pr.tools.length);
+      for (let i = 0; i < N; i++) if (collar[i]) faces.front[i] = base;
+      await tick();
+      faces.back = tidyFace(back, silB, W, H, PX, pr.tools.length);
+    }
+    let xa = W, xb = 0, ya = H, yb = 0;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) if (sil[i]) {
+      if (x < xa) xa = x; if (x > xb) xb = x; if (y < ya) ya = y; if (y > yb) yb = y;
+    }
+    return { W, H, PX, cx, cy, sil, silB, front: faces.front, back: faces.back, notes, wide: (xb - xa + 1) / PX, tall: (yb - ya + 1) / PX };
+  }
+
+  function paintFace(cv, lab, sil, W, H) {
+    cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'), img = c.createImageData(W, H), px = img.data;
+    const rgb = state.print.tools.map(t => [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16)));
+    for (let i = 0; i < W * H; i++) if (sil[i]) {
+      const t = rgb[lab[i]] || rgb[0];
+      px[i * 4] = t[0]; px[i * 4 + 1] = t[1]; px[i * 4 + 2] = t[2]; px[i * 4 + 3] = 255;
+    }
+    c.putImageData(img, 0, 0);
+  }
+
+  // The outlines of a picture's set pixels, as polygons with their holes.
+  // Corners sit between pixels; outer rings run clockwise as seen from above,
+  // holes anticlockwise, so the solid is always on the right.
+  function tracePolys(m, W, H) {
+    const N = W * H, comp = new Int32Array(N), stack = new Int32Array(N);
+    let nc = 0;
+    for (let i0 = 0; i0 < N; i0++) {
+      if (!m[i0] || comp[i0]) continue;
+      let sp = 0;
+      comp[i0] = ++nc; stack[sp++] = i0;
+      while (sp) {
+        const i = stack[--sp], x = i % W;
+        if (x && m[i - 1] && !comp[i - 1]) { comp[i - 1] = nc; stack[sp++] = i - 1; }
+        if (x < W - 1 && m[i + 1] && !comp[i + 1]) { comp[i + 1] = nc; stack[sp++] = i + 1; }
+        if (i >= W && m[i - W] && !comp[i - W]) { comp[i - W] = nc; stack[sp++] = i - W; }
+        if (i < N - W && m[i + W] && !comp[i + W]) { comp[i + W] = nc; stack[sp++] = i + W; }
+      }
+    }
+    // Edges leaving each corner: bit 0 +x, 1 +y, 2 -x, 3 -y
+    const V = W + 1, out = new Uint8Array(V * (H + 1));
+    const at = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!m[y * W + x]) continue;
+      if (!at(x, y - 1)) out[y * V + x] |= 1;
+      if (!at(x + 1, y)) out[y * V + x + 1] |= 2;
+      if (!at(x, y + 1)) out[(y + 1) * V + x + 1] |= 4;
+      if (!at(x - 1, y)) out[(y + 1) * V + x] |= 8;
+    }
+    const DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+    const PXo = [0, -1, -1, 0], PYo = [0, 0, -1, -1];   // the solid pixel beside an edge
+    const polys = new Map();
+    for (let v0 = 0; v0 < out.length; v0++) {
+      while (out[v0]) {
+        let dir = out[v0] & 1 ? 0 : out[v0] & 2 ? 1 : out[v0] & 4 ? 2 : 3;
+        let x = v0 % V, y = (v0 - x) / V;
+        const id = comp[(y + PYo[dir]) * W + x + PXo[dir]], pts = [];
+        let v = v0, last = -1;
+        do {
+          out[v] &= ~(1 << dir);
+          if (dir !== last) pts.push(x, y);
+          last = dir;
+          x += DX[dir]; y += DY[dir]; v = y * V + x;
+          // where two pixels touch only at a corner, stay with the same pixel
+          const right = (dir + 1) & 3, left = (dir + 3) & 3;
+          dir = out[v] & (1 << right) ? right : out[v] & (1 << dir) ? dir : left;
+        } while (v !== v0 || (out[v] & (1 << dir)));
+        if (pts.length >= 4 && pts[0] === pts[pts.length - 2] && pts[1] === pts[pts.length - 1]) pts.length -= 2;
+        const ring = thinRing(pts);
+        if (ring.length < 6) continue;
+        let area = 0;
+        for (let i = 0, nn = ring.length; i < nn; i += 2) area += ring[i] * ring[(i + 3) % nn] - ring[(i + 2) % nn] * ring[i + 1];
+        if (Math.abs(area) < 8) continue;
+        if (!polys.has(id)) polys.set(id, { outer: null, holes: [] });
+        if (area > 0) polys.get(id).outer = ring; else polys.get(id).holes.push(ring);
+      }
+    }
+    return [...polys.values()].filter(p => p.outer);
+  }
+  // Drop the corners of a closed ring that a straight line passes within TOL pixels of
+  function thinRing(p) {
+    const n = p.length / 2, TOL = 0.6;
+    if (n < 4) return p;
+    let far = 0, fd = 0;
+    for (let i = 1; i < n; i++) { const d = (p[2 * i] - p[0]) ** 2 + (p[2 * i + 1] - p[1]) ** 2; if (d > fd) { fd = d; far = i; } }
+    const keep = new Uint8Array(n + 1), todo = [[0, far], [far, n]];
+    keep[0] = keep[far] = 1;
+    const X = i => p[2 * (i % n)], Y = i => p[2 * (i % n) + 1];
+    while (todo.length) {
+      const [a, b] = todo.pop();
+      if (b - a < 2) continue;
+      const ax = X(a), ay = Y(a), bx = X(b), by = Y(b), len = Math.hypot(bx - ax, by - ay);
+      let worst = 0, wi = -1;
+      for (let i = a + 1; i < b; i++) {
+        const d = len < 1e-9 ? Math.hypot(X(i) - ax, Y(i) - ay) : Math.abs((bx - ax) * (ay - Y(i)) - (ax - X(i)) * (by - ay)) / len;
+        if (d > worst) { worst = d; wi = i; }
+      }
+      if (worst > TOL) { keep[wi] = 1; todo.push([a, wi], [wi, b]); }
+    }
+    let o = [];
+    for (let i = 0; i < n; i++) if (keep[i]) o.push(p[2 * i], p[2 * i + 1]);
+    // no corner may be left lying on a straight run: the triangulation would skip it
+    for (let again = true; again && o.length >= 6;) {
+      again = false;
+      const q = [], m = o.length / 2;
+      for (let i = 0; i < m; i++) {
+        const a = 2 * ((i + m - 1) % m), b = 2 * i, c = 2 * ((i + 1) % m);
+        if ((o[b] - o[a]) * (o[c + 1] - o[b + 1]) === (o[c] - o[b]) * (o[b + 1] - o[a + 1])) again = true;
+        else q.push(o[b], o[b + 1]);
+      }
+      o = q;
+    }
+    return o;
+  }
+  // Earcut sometimes leaves a corner sitting on the long side of a triangle
+  // instead of at a corner of it. Split that triangle there, so every edge of
+  // the finished solid is shared by exactly two triangles.
+  function mendCap(tris, flat, ends) {
+    const n = flat.length / 2, key = (a, b) => a < b ? a * n + b : b * n + a, ring = new Set();
+    let s = 0;
+    for (const e of ends) { for (let i = s; i < e; i++) ring.add(key(i, i + 1 < e ? i + 1 : s)); s = e; }
+    for (let pass = 0; pass < 12; pass++) {
+      const cnt = new Map();
+      for (let i = 0; i < tris.length; i += 3) for (let j = 0; j < 3; j++) {
+        const k = key(tris[i + j], tris[i + (j + 1) % 3]);
+        cnt.set(k, (cnt.get(k) || 0) + 1);
+      }
+      const open = [], ends2 = new Set();
+      for (let i = 0; i < tris.length; i += 3) for (let j = 0; j < 3; j++) {
+        const a = tris[i + j], b = tris[i + (j + 1) % 3], k = key(a, b);
+        if (cnt.get(k) !== 1 || ring.has(k)) continue;
+        open.push([i, a, b]);
+        ends2.add(a); ends2.add(b);
+      }
+      if (!open.length) return;
+      const done = new Set(), loose = [...ends2];
+      let changed = false;
+      for (const [ti, a, c] of open) {
+        if (done.has(ti)) continue;
+        const ax = flat[2 * a], ay = flat[2 * a + 1], cx = flat[2 * c] - ax, cy = flat[2 * c + 1] - ay;
+        const b = loose.find(b => {
+          const bx = flat[2 * b] - ax, by = flat[2 * b + 1] - ay, dot = bx * cx + by * cy;
+          return b !== c && b !== a && bx * cy === by * cx && dot > 0 && dot < cx * cx + cy * cy;
+        });
+        if (b === undefined) continue;
+        const t = [tris[ti], tris[ti + 1], tris[ti + 2]];
+        for (let j = 0; j < 3; j++) tris[ti + j] = t[j] === c ? b : t[j];
+        tris.push(...t.map(v => v === a ? b : v));
+        done.add(ti); changed = true;
+      }
+      if (!changed) return;
+    }
+  }
+
+  // Give the traced outlines thickness: one closed solid per piece
+  function extrudeInto(mesh, polys, z0, z1, res) {
+    const { PX, cx, cy } = res;
+    for (const pg of polys) {
+      const flat = pg.outer.slice(), holeAt = [];
+      for (const hl of pg.holes) { holeAt.push(flat.length / 2); for (const v of hl) flat.push(v); }
+      const tris = earcut(flat, holeAt, 2), n = flat.length / 2, o = mesh.v.length / 3;
+      if (!tris.length) continue;
+      const ends = [...holeAt, n];
+      mendCap(tris, flat, ends);
+      for (const z of [z0, z1]) for (let i = 0; i < n; i++)
+        mesh.v.push((flat[2 * i] - cx - .5) / PX, -(flat[2 * i + 1] - cy - .5) / PX, z);
+      for (let i = 0; i < tris.length; i += 3) {
+        let a = tris[i], b = tris[i + 1], cc = tris[i + 2];
+        // put every triangle the same way round, whichever way earcut handed it over
+        const up = (flat[2 * b] - flat[2 * a]) * (flat[2 * cc + 1] - flat[2 * a + 1]) - (flat[2 * cc] - flat[2 * a]) * (flat[2 * b + 1] - flat[2 * a + 1]) > 0;
+        if (!up) { const t = b; b = cc; cc = t; }
+        mesh.t.push(o + n + a, o + n + cc, o + n + b, o + a, o + b, o + cc);
+      }
+      let s = 0;
+      for (const e of ends) {
+        for (let i = s; i < e; i++) {
+          const a = o + i, b = o + (i + 1 < e ? i + 1 : s);
+          mesh.t.push(a, b + n, b, a, a + n, b + n);
+        }
+        s = e;
+      }
+    }
+  }
+
+  // ---- Zip (what a 3MF is), with compression where the browser has it
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  async function zip(files) {
+    const parts = [], dir = [];
+    let at = 0;
+    for (const [name, text] of files) {
+      const raw = new TextEncoder().encode(text), nm = new TextEncoder().encode(name);
+      let data = raw, method = 0;
+      if (typeof CompressionStream === 'function') try {
+        data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+        method = 8;
+      } catch { data = raw; method = 0; }
+      const head = (sig, extra) => {
+        const b = new DataView(new ArrayBuffer(extra ? 46 : 30));
+        let p = 0;
+        const u16 = v => { b.setUint16(p, v, true); p += 2; }, u32 = v => { b.setUint32(p, v, true); p += 4; };
+        u32(sig); if (extra) u16(20); u16(20); u16(0x0800); u16(method); u16(0); u16(0x21);
+        u32(crc32(raw)); u32(data.length); u32(raw.length); u16(nm.length); u16(0);
+        if (extra) { u16(0); u16(0); u16(0); u32(0); u32(at); }
+        return new Uint8Array(b.buffer);
+      };
+      const local = head(0x04034b50, false);
+      dir.push(head(0x02014b50, true), nm);
+      parts.push(local, nm, data);
+      at += local.length + nm.length + data.length;
+    }
+    const dlen = dir.reduce((a, b) => a + b.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, dlen, true); end.setUint32(16, at, true);
+    return new Blob([...parts, ...dir, new Uint8Array(end.buffer)], { type: 'model/3mf' });
+  }
+
+  // The model: one part per tool, laid out the way Orca and Bambu Studio read
+  // their own projects, which is what makes them keep the tool of each part.
+  async function build3MF(say) {
+    const pr = state.print, T = pr.thick, d = Math.min(pr.depth, (T - 0.4) / 2);
+    const PX = Math.min(20, Math.sqrt(9e6 / ((printMM() + 4) * (printMM() + 11))));
+    const res = await buildFaces(PX, true, say);
+    const { W, H, sil, silB } = res, N = W * H;
+    // Seen from above the plate: the upper face as it is, the lower face mirrored
+    const wordsUp = pr.up === 'words';
+    const topLab = wordsUp ? res.back : res.front, topSil = wordsUp ? silB : sil;
+    const lowLab = flipX(wordsUp ? res.front : res.back, W, H);
+    const parts = [], m = new Uint8Array(N);
+    for (let t = 0; t < pr.tools.length; t++) {
+      say(`Building tool ${t + 1}`);
+      await tick();
+      const mesh = { v: [], t: [] };
+      for (const [lab, z0, z1] of [[lowLab, 0, d], [topLab, T - d, T]]) {
+        let any = false;
+        for (let i = 0; i < N; i++) { m[i] = topSil[i] && lab[i] === t ? 1 : 0; any = any || m[i]; }
+        if (any) extrudeInto(mesh, tracePolys(m, W, H), z0, z1, res);
+      }
+      if (t === pr.base) extrudeInto(mesh, tracePolys(topSil, W, H), d, T - d, res);
+      if (mesh.t.length) parts.push({ tool: t, mesh });
+    }
+    say('Writing the file');
+    await tick();
+    const n3 = v => (Math.round(v * 1000) / 1000).toString();
+    const chunks = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021">\n' +
+      ' <metadata name="Application">BambuStudio-01.09.00.70</metadata>\n <metadata name="BambuStudio:3mfVersion">1</metadata>\n <resources>\n'];
+    parts.forEach((p, i) => {
+      const { v, t } = p.mesh, rows = [`  <object id="${i + 1}" type="model"><mesh><vertices>\n`];
+      for (let k = 0; k < v.length; k += 3) rows.push(`<vertex x="${n3(v[k])}" y="${n3(v[k + 1])}" z="${n3(v[k + 2])}"/>\n`);
+      rows.push('</vertices><triangles>\n');
+      for (let k = 0; k < t.length; k += 3) rows.push(`<triangle v1="${t[k]}" v2="${t[k + 1]}" v3="${t[k + 2]}"/>\n`);
+      rows.push('</triangles></mesh></object>\n');
+      chunks.push(rows.join(''));
+    });
+    const whole = parts.length + 1;
+    chunks.push(`  <object id="${whole}" type="model"><components>` + parts.map((_, i) => `<component objectid="${i + 1}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>`).join('') + '</components></object>\n' +
+      ` </resources>\n <build>\n  <item objectid="${whole}" transform="1 0 0 0 1 0 0 0 1 135 135 0" printable="1"/>\n </build>\n</model>\n`);
+    const settings = '<?xml version="1.0" encoding="UTF-8"?>\n<config>\n' +
+      `  <object id="${whole}">\n    <metadata key="name" value="snowflake"/>\n    <metadata key="extruder" value="${pr.base + 1}"/>\n` +
+      parts.map((p, i) => `    <part id="${i + 1}" subtype="normal_part">\n      <metadata key="name" value="tool ${p.tool + 1} ${pr.tools[p.tool]}"/>\n` +
+        '      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n' + `      <metadata key="extruder" value="${p.tool + 1}"/>\n    </part>\n`).join('') +
+      '  </object>\n  <plate>\n    <metadata key="plater_id" value="1"/>\n    <metadata key="plater_name" value=""/>\n    <metadata key="locked" value="false"/>\n' +
+      `    <model_instance>\n      <metadata key="object_id" value="${whole}"/>\n      <metadata key="instance_id" value="0"/>\n    </model_instance>\n  </plate>\n</config>\n`;
+    const blob = await zip([
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\n <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\n <Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>\n</Types>\n'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n <Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>\n</Relationships>\n'],
+      ['3D/3dmodel.model', chunks.join('')],
+      ['Metadata/model_settings.config', settings],
+    ]);
+    return { blob, res, parts };
+  }
+
+  async function print3dDialog() {
+    const pr = state.print, blades = printBlades();
+    if (!pr.toolsSet) {
+      // keep the tools as they are if they already suit the drawing
+      const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+      const off = c => { const a = rgb(c), b = rgb(pr.tools[nearestTool(c)]); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); };
+      if (state.drawings.some(d => off(d.color) > 70)) toolsFromDrawing();
+      pr.toolsSet = true;
+    }
+    loadFonts().then(() => refresh());
+    const front = h('canvas'), backCv = h('canvas'), status = h('p', { class: 'p3-status' });
+    let queued = 0, run = 0;
+    const refresh = () => { clearTimeout(queued); queued = setTimeout(show, 250); };
+    async function show() {
+      const mine = ++run;
+      save();
+      try {
+        const r = await buildFaces(Math.min(6, 520 / printMM()), false);
+        if (mine !== run || !front.isConnected) return;
+        paintFace(front, r.front, r.sil, r.W, r.H);
+        paintFace(backCv, r.back, r.silB, r.W, r.H);
+        status.textContent = `${fmt(r.wide)} × ${fmt(r.tall)} mm, ${fmt(pr.thick)} mm thick. ` + r.notes.join(' ');
+      } catch { if (mine === run) status.textContent = 'This browser could not draw the preview.'; }
+    }
+    const noEnter = e => { if (e.key === 'Enter') e.preventDefault(); };
+    const numIn = (key, min, max, step, title) => h('input', {
+      type: 'number', min, max, step, value: pr[key], title, onkeydown: noEnter,
+      onchange: e => { pr[key] = num(e.target.value); Object.assign(pr, cleanPrint(pr)); e.target.value = pr[key]; syncControls(); refresh(); },
+    });
+    const toolSel = (value, set, pool = inkTools) => {
+      const s = h('select', { onchange: e => { set(+e.target.value); refresh(); } });
+      const fill = () => { s.replaceChildren(...pool().map(i => h('option', { value: i }, `Tool ${i + 1}`))); s.value = value(); };
+      fill(); s.fill = fill;
+      return s;
+    };
+    const sels = [];
+    const size = numIn('size', 1, 400, 'any', 'How wide the snowflake is printed, measured across the sheet it is cut from');
+    const unit = h('select', { onchange: e => {
+      const to = e.target.value;
+      if (to !== pr.unit) { pr.size = to === 'mm' ? +(pr.size * 25.4).toFixed(1) : +(pr.size / 25.4).toFixed(2); pr.unit = to; Object.assign(pr, cleanPrint(pr)); size.value = pr.size; }
+      syncControls(); refresh();
+    } }, h('option', { value: 'in' }, 'in'), h('option', { value: 'mm' }, 'mm'));
+    unit.value = pr.unit;
+    const holeOn = h('input', { type: 'checkbox', checked: pr.hole, onchange: e => { pr.hole = e.target.checked; refresh(); } });
+    const holeAt = h('select', { onchange: e => { pr.holeWedge = +e.target.value; refresh(); } }, blades.map((_, j) => h('option', { value: j }, `Wedge ${j + 1}`)));
+    holeAt.value = Math.min(pr.holeWedge, blades.length - 1);
+    const font = h('select', { onchange: e => { pr.font = e.target.value; refresh(); } }, PRINT_FONTS.map(fn => h('option', { value: fn.name }, fn.label)));
+    font.value = pr.font;
+    const wordRows = blades.map((_, j) => {
+      const sel = toolSel(() => textTool(j), v => { pr.textTools[j] = v; });
+      sels.push(sel);
+      return h('div', { class: 'p3-row' }, h('span', null, `Wedge ${j + 1}`),
+        h('input', { type: 'text', maxlength: 40, value: pr.texts[j] || '', placeholder: 'Name or words', onkeydown: noEnter,
+          oninput: e => { pr.texts[j] = e.target.value.slice(0, 40); refresh(); } }), sel);
+    });
+    const dens = h('input', { type: 'range', min: 0, max: 10, step: 1, value: pr.flakes, oninput: e => { pr.flakes = +e.target.value; densVal.textContent = pr.flakes ? pr.flakes : 'none'; refresh(); } });
+    const densVal = h('span', null, pr.flakes ? String(pr.flakes) : 'none');
+    const flakeSel = toolSel(flakeTool, v => { pr.flakeTool = v; });
+    sels.push(flakeSel);
+    const baseSel = toolSel(() => pr.base, v => { pr.base = v; drawTools(); }, () => pr.tools.map((_, i) => i));
+    const toolRow = h('div', { class: 'pal' });
+    const count = h('select', { onchange: e => {
+      const nn = +e.target.value, spare = ['#ffffff', '#111111', '#b51a00', '#2f9e44', '#1c7ed6', '#f08c00', '#7048e8', '#0c8599'];
+      while (pr.tools.length < nn) pr.tools.push(spare[pr.tools.length]);
+      pr.tools.length = nn;
+      if (pr.base >= nn) pr.base = 0;
+      drawTools(); refresh();
+    } }, [2, 3, 4, 5, 6, 7, 8].map(v => h('option', { value: v }, v)));
+    count.value = pr.tools.length;
+    function drawTools() {
+      toolRow.replaceChildren(...pr.tools.map((cl, i) => h('label', { class: 'p3-tool', title: `Filament in tool ${i + 1}` }, String(i + 1),
+        h('input', { type: 'color', value: cl, onchange: e => { pr.tools[i] = cleanColor(e.target.value); refresh(); } }))));
+      baseSel.fill();
+      for (const s of sels) s.fill();
+    }
+    drawTools();
+    const up = h('select', { onchange: e => { pr.up = e.target.value; refresh(); } },
+      h('option', { value: 'words' }, 'Words up, drawings on the plate'), h('option', { value: 'drawings' }, 'Drawings up, words on the plate'));
+    up.value = pr.up;
+    const group = (title, ...kids) => h('fieldset', { class: 'p3-group' }, h('legend', null, title), ...kids);
+    const line = (...kids) => h('div', { class: 'p3-line' }, ...kids);
+    const lab = (text, ...kids) => h('label', { class: 'opt' }, text, ...kids);
+    show();
+    await dialog({
+      title: '3D print', wide: 'p3',
+      content: h('div', { class: 'p3' },
+        h('div', { class: 'p3-form' },
+          group('Size',
+            line(lab('Snowflake', size, unit), lab('Thickness', numIn('thick', 1, 6, 0.2, 'Thickness of the whole ornament'), 'mm'),
+              lab('Colour depth', numIn('depth', 0.2, 2, 0.2, 'How deep the colours go into each face. The paper colour fills the middle, so one side does not show through the other'), 'mm')),
+            line(lab('', holeOn, 'Hole for a string, reinforced, at the top of'), holeAt)),
+          group('Words on the back',
+            para('One word bends round its wedge. Put / between words to stack them in straight lines.'),
+            ...wordRows, line(lab('Lettering', font))),
+          group('Snowflakes on the back',
+            line(lab('How many', dens, densVal), lab('Printed with', flakeSel),
+              h('button', { type: 'button', onclick: () => { pr.seed = (pr.seed * 7 + 13) % 99991; refresh(); } }, 'Shuffle'))),
+          group('Filaments',
+            line(lab('Tools', count), toolRow),
+            line(lab('The paper is', baseSel), h('button', { type: 'button', title: 'Set the other tools to the colours used most in the drawing', onclick: () => { toolsFromDrawing(); drawTools(); refresh(); } }, 'Match my drawing')),
+            para('Each drawn colour is printed with the tool whose filament is closest to it.'),
+            line(lab('Print with', up)))),
+        h('div', { class: 'p3-view' }, h('figure', null, front, h('figcaption', null, 'Drawings')), h('figure', null, backCv, h('figcaption', null, 'Words')), status)),
+      buttons: [{ label: 'Close', value: null }, { label: 'Download 3MF', kind: 'primary', value: async () => {
+        run++;
+        try {
+          const { blob, res } = await build3MF(t => { status.textContent = t + '…'; });
+          download(blob, 'model/3mf', fileStem() + '.3mf');
+          status.textContent = `Saved ${fileStem()}.3mf: ${fmt(res.wide)} × ${fmt(res.tall)} mm. ` + res.notes.join(' ');
+        } catch (err) {
+          console.error(err);
+          status.textContent = 'Could not build the model in this browser.';
+        }
+        return undefined;
+      } }],
+    });
+    save(); syncControls();
+  }
+
   // ---- Menu
   const ACTIONS = {
     new: newDesign, open: openDialog, save: saveDesign, saveAs, delete: deleteDesign,
-    import: importFile, export: exportDialog, print: printDialog, settings: settingsDialog, help: helpDialog,
+    import: importFile, export: exportDialog, print: printDialog, print3d: print3dDialog, settings: settingsDialog, help: helpDialog,
     kid: () => setKid(true), about: () => showSplash(true),
   };
   const menu = $('menu'), menuBtn = $('menuBtn');
@@ -2077,7 +3021,10 @@
       return;
     }
     if (e.altKey) return;
-    if (k === 'escape') { cancelDraft(); selected = -1; render(); }
+    if (k === 'escape') {
+      if (!draft && !penDraft && selected < 0 && isFull()) setFull(false);
+      else { cancelDraft(); selected = -1; render(); }
+    }
     else if (k === 'enter') finishPoly();
     else if (k === 'delete' || k === 'backspace') { if (selected >= 0) { e.preventDefault(); removeShape(selected); } }
     else if (k === 'x') setTool('erase');
