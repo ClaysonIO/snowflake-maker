@@ -193,6 +193,20 @@
   #tools button svg { width: 18px; height: 18px; }
   #tools hr { border: 0; border-left: 1px solid var(--line); height: 24px; margin: 0 4px; }
   #sizes, #cutSizes { display: inline-flex; gap: 6px; }
+  #stamps { display: grid; grid-template-columns: repeat(5, 52px); gap: 6px; }
+  #stampPanel #stamps button { width: 52px; height: 52px; padding: 2px; justify-content: center; background: var(--panel); }
+  #stamps button[aria-pressed="true"] { background: var(--accent); }
+  #stamps img { width: 44px; height: 44px; display: block; border-radius: 5px; }
+  #stampSizes { display: inline-flex; gap: 6px; }
+  #stampPanel #stampSizes button { width: auto; padding: 0 12px; }
+  #stampSizes button[aria-pressed="true"] { background: var(--accent); color: #06121f; }
+  #tools { flex-direction: column; align-items: flex-start; gap: 10px; }
+  #toolRow { display: flex; align-items: center; gap: 6px; }
+  #stampPanel { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  #toolBtn img { width: 26px; height: 26px; display: block; border-radius: 4px; }
+  #editor.tool-select [data-d] { cursor: move; }
+  #editor .xf rect.h { cursor: nwse-resize; }
+  #editor .xf circle { cursor: grab; }
   .colours { display: inline-flex; align-items: center; gap: 8px; }
   #paperInfo { border: 0; padding: 0; min-height: 0; white-space: normal; }
   .stage { flex: 1; min-height: 0; min-width: 0; position: relative; }
@@ -205,6 +219,8 @@
   #editor.tool-select, #editor.tool-erase { cursor: default; }
   #editor.tool-select .hit *, #editor.tool-erase .hit *, #editor.tool-erase [data-d] { cursor: pointer; }
   #editor .handles * { cursor: move; }
+  #editor.tool-move { cursor: grab; }
+  #editor.tool-move.moving { cursor: grabbing; }
   #customSize { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 
   /* Dialogs */
@@ -250,6 +266,21 @@
   .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; }
   .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
   .pal { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* New from saved wedges */
+  .mix-top { display: flex; flex-wrap: wrap; gap: 12px; }
+  .mix-top .field { flex: 1; min-width: 160px; }
+  .mix { display: flex; gap: 16px; align-items: flex-start; }
+  .mix-left { flex: 0 0 min(340px, 42%); display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; }
+  .mix-prev { width: 100%; aspect-ratio: 1; display: block; user-select: none; }
+  .mix-prev .slots path { fill: transparent; stroke: #6f8fb8; stroke-width: 2; cursor: pointer; pointer-events: all; }
+  .mix-prev .slots path.on { fill: rgba(95, 195, 255, .16); stroke: var(--accent); stroke-width: 7; }
+  .mix-prev .slots path.over { fill: rgba(95, 195, 255, .32); }
+  .mix-pal { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .mix-pal h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  .mix-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .mix-row button { padding: 4px; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); cursor: grab; }
+  .mix-row img { width: 62px; height: 62px; display: block; object-fit: contain; pointer-events: none; }
+  @media (max-width: 640px) { .mix { flex-direction: column; } .mix-left { flex: none; width: 100%; position: static; } }
   dialog.dlg.p3w { width: min(980px, calc(100vw - 32px)); }
   .p3 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .p3-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -259,6 +290,9 @@
   .p3-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
   .p3-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
   .dlg .body .p3-row input[type="text"] { padding: 6px 9px; }
+  .p3-words { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: -2px 0 4px 72px; color: var(--muted); font-size: 13px; }
+  .p3-words label { display: inline-flex; align-items: center; gap: 5px; }
+  .p3-words select { padding: 3px 6px; }
   .p3-tool { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
   .p3-view { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .p3-view figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -366,6 +400,7 @@
     <svg viewBox="0 0 16 16"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>Menu</button>
   <div class="menu" id="menu" role="menu" hidden>
     <button role="menuitem" data-act="new">New</button>
+    <button role="menuitem" data-act="mix">New from saved wedges…</button>
     <button role="menuitem" data-act="open">Open… <kbd>Ctrl+O</kbd></button>
     <button role="menuitem" data-act="save">Save <kbd>Ctrl+S</kbd></button>
     <button role="menuitem" data-act="saveAs">Save as… <kbd>Ctrl+Shift+S</kbd></button>
@@ -396,7 +431,7 @@
       <div class="group">
         <button id="undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 16 16"><path d="M6 3.5L2.5 7 6 10.5M3 7h6.5a4 4 0 0 1 0 8H7" transform="translate(0 -1.5)"/></svg></button>
         <button id="redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 16 16"><path d="M10 3.5L13.5 7 10 10.5M13 7H6.5a4 4 0 0 0 0 8H9" transform="translate(0 -1.5)"/></svg></button>
-        <button id="del" title="Delete the selected cut (Delete)">Delete</button>
+        <button id="del" title="Delete what is selected (Delete)">Delete</button>
         <button id="clear"></button>
       </div>
       <button id="full" aria-pressed="false" title="Full page: fill the whole screen with this panel (Esc to leave)"><svg viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>Full page</button>
@@ -412,8 +447,9 @@
       <span class="pick">
         <button type="button" id="toolBtn" aria-haspopup="true" aria-expanded="false" aria-label="Tool" title="Tool"></button>
         <span class="pop" id="tools" role="group" aria-label="Tool" hidden>
-          <button data-m="cut" data-tool="select" data-name="Select" data-key="V"><svg viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.5L6.5 13z"/></svg></button>
-          <hr data-m="cut">
+          <span id="toolRow">
+          <button class="adult" data-tool="select" data-name="Select" data-key="V"><svg viewBox="0 0 16 16"><path d="M3 2l9 5-4 1.5L6.5 13z"/></svg></button>
+          <hr class="adult">
           <button data-m="cut" data-tool="pline" data-name="Polyline slot" data-key="K"><svg viewBox="0 0 16 16"><path d="M2 12.5l3.5-9 4 7 4.5-7"/></svg></button>
           <button data-m="cut" data-tool="poly" data-name="Polygon" data-key="P"><svg viewBox="0 0 16 16"><path d="M2 13l3-9 8 1 1 6z"/></svg></button>
           <button data-m="cut" data-tool="free" data-name="Freehand" data-key="F"><svg viewBox="0 0 16 16"><path d="M3 10c-1-5 4-8 7-6s5 6 1 8-7 1-8-2z"/></svg></button>
@@ -424,8 +460,15 @@
           <button data-m="cut" data-tool="curve" data-name="Curved slot" data-key="B"><svg viewBox="0 0 16 16"><path d="M2 13C3 4 11 3 14 3"/></svg></button>
           <button data-m="draw" data-tool="pen" data-name="Pen" data-key="D"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l1-3.5 7-7 2.5 2.5-7 7zM9 4.5L11.5 7"/></svg></button>
           <button class="adult" data-m="draw" data-tool="stroke" data-name="Straight line" data-key="S"><svg viewBox="0 0 16 16"><path d="M2.5 13.5l11-11"/></svg></button>
+          <button class="adult" data-m="draw" data-tool="stamp" data-name="Stamp" data-key="T"><svg viewBox="0 0 16 16"><path d="M8 1.5l1.9 4.2 4.6.5-3.4 3.1.9 4.5L8 11.5l-4 2.3.9-4.5L1.5 6.2l4.6-.5z"/></svg></button>
+          <button class="adult" data-m="draw" data-tool="move" data-name="Move wedges" data-key="M"><svg viewBox="0 0 16 16"><path d="M8 1.5v13M1.5 8h13M6 3.5l2-2 2 2M6 12.5l2 2 2-2M3.5 6l-2 2 2 2M12.5 6l2 2-2 2"/></svg></button>
           <hr class="adult">
           <button data-tool="erase" data-name="Erase" data-key="X"><svg viewBox="0 0 16 16"><path d="M6 13l-3.5-3.5 7-7 4 4L7 13zM6 13h8"/></svg></button>
+          </span>
+          <span id="stampPanel" hidden>
+            <span id="stamps" role="group" aria-label="Stamp"></span>
+            <span id="stampSizes" role="group" aria-label="Stamp size"></span>
+          </span>
         </span>
       </span>
       <span class="pick adult" data-m="cut" data-select="fold" data-label="Fold" title="How the paper is folded before cutting"></span>
@@ -436,7 +479,7 @@
           <span id="cutSizes" role="group" aria-label="Cut size"></span>
         </span>
       </span>
-      <button type="button" data-m="cut" data-check="snap" title="Snap points to the grid and to existing corners">Snap</button>
+      <button type="button" class="adult" data-check="snap" title="Cutting: snap points to the grid and to existing corners. Drawing: turn the selection in 15° steps, resize it in tenths, and catch the middle of the wedge when moving">Snap</button>
       <span class="pick" data-m="draw">
         <button type="button" id="sizeBtn" aria-haspopup="true" aria-expanded="false" aria-label="Line size" title="Line size"><i></i></button>
         <span class="pop" hidden>
@@ -548,6 +591,7 @@
   // Preset widths for the cuts made by the Polyline, Line and Curve tools; the slider gives any other
   const CUT_SIZES = [[4, 'Fine'], [8, 'Thin'], [14, 'Medium'], [20, 'Wide'], [30, 'Broad'], [44, 'Fat']];
   const PEN_SIZES = [[0.5, 'Fine'], [0.8, 'Medium'], [1.2, 'Bold'], [2, 'Marker'], [3.2, 'Brush'], [5, 'Fat']];
+  const STAMP_SIZES = [[0.5, 'Small'], [0.8, 'Medium'], [1.2, 'Large']];
   const MIN_LINE = 0.45;                 // mm: the narrowest line a 0.4 mm nozzle lays down cleanly
   const HANG = { hole: 3.6, ring: 10 };  // mm: the hole for the string and the ring around it
   const PRINT_FONTS = [
@@ -567,6 +611,7 @@
     // colorCount 0 means any colour; otherwise the pen is limited to that many palette colours
     colorCount: 0, palette: ['#d6336c', '#1c7ed6', '#2f9e44', '#f08c00', '#7048e8', '#0c8599', '#e03131', '#212529'],
     foldLines: false, square: false,
+    stamp: 'florida', stampSize: 0.8,
     kid: false, // handed to a child: only the simple drawing tools are shown
     print: null,  // the 3D print: see cleanPrint
   };
@@ -608,6 +653,9 @@
       const a = 2 * num(d.axis) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
       return [one, { ...one, pts: one.pts.map(p => ({ x: f(p.x * c + p.y * s), y: f(p.x * s - p.y * c) })) }];
     }
+    // A filled shape has straight sides and may have no outline; g ties the parts of a stamp together
+    if (d.fill) { base.fill = true; base.w = Math.min(60, Math.max(0, num(d.w))); }
+    if (Number.isInteger(d.g) && d.g > 0) base.g = d.g;
     return [{ ...base, n: cleanN(d.n), all: !!d.all, mirror: !!d.mirror, axis: num(d.axis) }];
   }
   const validSize = v => num(v) >= 0.5 && num(v) <= 5000;
@@ -624,6 +672,8 @@
       hole: p.hole !== false, holeWedge: whole(p.holeWedge, 0, 23, 0),
       texts: (Array.isArray(p.texts) ? p.texts.slice(0, 24) : []).map(t => typeof t === 'string' ? t.slice(0, 40) : ''),
       textTools: (Array.isArray(p.textTools) ? p.textTools.slice(0, 24) : []).map(t => whole(t, 0, 7, null)),
+      // A tool for each word of a wedge's text, where it differs from the rest of the wedge
+      wordTools: (Array.isArray(p.wordTools) ? p.wordTools.slice(0, 24) : []).map(a => (Array.isArray(a) ? a.slice(0, 20) : []).map(t => whole(t, 0, 7, null))),
       font: PRINT_FONTS.some(f => f.name === p.font) ? p.font : 'Lobster',
       flakes: whole(p.flakes, 0, 10, 8), flakeTool: whole(p.flakeTool, 0, 7, 1), seed: whole(p.seed, 0, 1e6, 2026),
       up: p.up === 'drawings' ? 'drawings' : 'words',
@@ -672,6 +722,8 @@
       if (saved.mode === 'draw') state.mode = 'draw';
       if (Array.isArray(saved.palette)) state.palette = state.palette.map((c, i) => saved.palette[i] ? cleanColor(saved.palette[i]) : c);
       state.colorCount = Math.min(state.palette.length, Math.max(0, Math.round(num(saved.colorCount))));
+      if (typeof saved.stamp === 'string') state.stamp = saved.stamp.slice(0, 20);
+      if (STAMP_SIZES.some(z => z[0] === saved.stampSize)) state.stampSize = saved.stampSize;
       state.foldLines = !!saved.foldLines;
       state.square = !!saved.square;
       state.kid = !!saved.kid;
@@ -717,11 +769,11 @@
   const drawA = () => 360 / state.drawN;
   // Middle of drawing wedge j, in degrees clockwise from straight up. Where the
   // drawing wedges are whole multiples of the fold they start on a fold line.
-  function wedgeAxis(j) {
-    const A = drawA();
-    const first = state.drawN > 1 && A % state.fold === 0 ? (A - state.fold) / 2 : 0;
-    return first + j * A;
+  function axisOf(j, n, fold) {
+    const A = 360 / n;
+    return (n > 1 && A % fold === 0 ? (A - fold) / 2 : 0) + j * A;
   }
+  const wedgeAxis = j => axisOf(j, state.drawN, state.fold);
   const homeWedge = () => state.drawWedge === 'all' ? 0 : state.drawWedge;
   const drawAll = () => state.drawWedge === 'all' && state.drawN > 1;
   // A child draws on one wedge only, so several children can share a snowflake
@@ -768,6 +820,7 @@
   let dragging = false;
   let curvePhase = 0;      // 0: dragging the chord, 1: choosing the bend
   let selected = -1;
+  let drawSel = [];        // the pen strokes selected in Draw mode, by their place in state.drawings
   let moveLast = null, moveStarted = false;
   let lastTap = { i: -1, t: 0 };
   let activeHandle = null; // handle of the selected shape being dragged
@@ -776,7 +829,8 @@
   const undoStack = [], redoStack = [];
 
   const HINTS = {
-    select: 'Click a cut, then drag it or its handles. Double-click a corner to remove it',
+    select: { cut: 'Click a cut, then drag it or its handles. Double-click a corner to remove it',
+      draw: 'Click a line or stamp, then drag it. Corners resize, the round handle turns. Snap or Shift = 15° steps' },
     pline: 'Click each corner of the slot. Double-click or Enter to finish. Shift = 15° steps',
     poly: 'Click each corner. Double-click or Enter to finish',
     free: 'Drag around the area to cut away',
@@ -787,6 +841,8 @@
     curve: 'Drag start to end, then click to set the bend',
     pen: 'Drag to draw. Drawings are printed, not cut',
     stroke: 'Drag to draw a straight line. Shift = 15° steps',
+    stamp: 'Press where the stamp should go, drag to place it, then let go. Use Select to move, resize or turn it afterwards',
+    move: 'On the whole snowflake, drag a wedge onto another to swap their drawings',
     erase: { cut: 'Click a cut to delete it', draw: 'Click a drawn line to delete it' },
   };
 
@@ -1015,9 +1071,10 @@
   // its neighbours. wedgeKey names the clip for the wedge a stroke belongs to.
   const wedgeKey = d => !d.all && d.n > 1 ? `w${d.n}a${Math.round(mod(d.axis, 360) * 100)}` : '';
   const wedgeClip = (d, pre) => `<clipPath id="${pre}-${wedgeKey(d)}"><path d="${sector(360 / d.n)}" transform="rotate(${f(d.axis)})"/></clipPath>`;
+  const strokeD = d => d.fill ? 'M' + d.pts.map(p => P(p.x, p.y)).join('L') + 'Z' : openPath(d.pts);
   function strokeMarkup(d, i, pre) {
-    const dd = openPath(d.pts);
-    let p = `<path d="${dd}"/>`;
+    const dd = strokeD(d);
+    let p = `<path d="${dd}"${d.fill ? ` fill="${d.color}"` : ''}/>`;
     // A wider invisible copy makes thin lines easy to click when erasing
     if (hitStrokes && i >= 0) p += `<path d="${dd}" stroke="transparent" stroke-width="${Math.max(d.w, 30)}" pointer-events="stroke"/>`;
     let body = p;
@@ -1134,12 +1191,13 @@
       ? [[sectorBox(state.fold), () => cutMarkup(shapes)], [pageBox(), (pre, small) => unfoldedMarkup(shapes, pre, small)]]
       : [[sectorBox(drawA()), pre => drawMarkup(shapes, pre)], [circle, (pre, small) => fullMarkup(shapes, pre, small)]];
     const [big, small] = full ? views.reverse() : views;
-    hitStrokes = !cut && tool === 'erase';
+    hitStrokes = !cut && (tool === 'erase' || tool === 'select');
     editor.setAttribute('viewBox', big[0]);
     $('editorInk').setAttribute('viewBox', big[0]);
     $('miniInk').setAttribute('viewBox', small[0]);
     editor.innerHTML = big[1]('maskD', false);
     hitStrokes = false;
+    if (!cut && tool === 'select' && drawSel.length) editor.insertAdjacentHTML('beforeend', selMarkup());
     const mini = cut || state.drawN > 1;
     $('mini').hidden = !mini;
     $('mini').classList.toggle('big', cut && !full);
@@ -1149,7 +1207,7 @@
 
     $('undo').disabled = undoStack.length <= undoFloor();
     $('redo').disabled = !redoStack.length;
-    $('del').disabled = mode !== 'cut' || selected < 0;
+    $('del').disabled = cut ? selected < 0 : !drawSel.length;
     $('clear').disabled = !(mode === 'cut' ? state.shapes : state.drawings).length;
   }
   // While a pen stroke is in progress it is drawn on the ink layers, which sit
@@ -1214,13 +1272,13 @@
     if (undoStack.length <= undoFloor()) return;
     redoStack.push(snapshot());
     restore(undoStack.pop());
-    selected = -1; cancelDraft(); save(); render();
+    selected = -1; drawSel = []; cancelDraft(); save(); render();
   }
   function redo() {
     if (!redoStack.length) return;
     undoStack.push(snapshot());
     restore(redoStack.pop());
-    selected = -1; cancelDraft(); save(); render();
+    selected = -1; drawSel = []; cancelDraft(); save(); render();
   }
   function commit(shape) {
     pushHistory();
@@ -1228,7 +1286,7 @@
     draft = null; dragging = false; curvePhase = 0;
     save(); render();
   }
-  function cancelDraft() { draft = null; penDraft = null; inkClear(); dragging = false; curvePhase = 0; }
+  function cancelDraft() { draft = null; penDraft = null; moveEnd(false); stampEnd(false); selectEnd(); inkClear(); dragging = false; curvePhase = 0; }
   function removeShape(i) {
     if (i < 0 || i >= state.shapes.length) return;
     pushHistory();
@@ -1240,7 +1298,10 @@
     if (!g) return false;
     // A child's eraser leaves the other wedges alone
     if (state.kid && wedgeKey(state.drawings[+g.dataset.d]) && !onWedge(state.drawings[+g.dataset.d], homeWedge())) return false;
-    pushHistory(); state.drawings.splice(+g.dataset.d, 1); save(); render();
+    const hit = state.drawings[+g.dataset.d];
+    pushHistory();
+    state.drawings = state.drawings.filter(d => d !== hit && !(hit.g && d.g === hit.g)); // a stamp goes in one piece
+    save(); render();
     return true;
   }
 
@@ -1293,9 +1354,295 @@
   // wedge really sits on the snowflake.
   const toSheet = p => { const q = rot(p, wholeView() ? -turn() : wedgeAxis(homeWedge())); return { x: f(q.x), y: f(q.y) }; };
   let erasing = false;     // the eraser is being dragged across the drawing
+
+  // ---- Move wedges: on the whole snowflake, drag one wedge's drawings onto
+  // another wedge and the two swap. Lines drawn on every wedge stay put.
+  let moving = null;       // { from, to, start, ghost, mark }
+  const shownAngle = p => Math.atan2(p.x, -p.y) * 180 / Math.PI;
+  // A stroke turned about the centre onto the wedge whose middle is at axis
+  function turnStroke(d, axis, n = d.n) {
+    const by = axis - d.axis;
+    return { ...d, n, axis, pts: d.pts.map(p => { const q = rot(p, by); return { x: f(q.x), y: f(q.y) }; }) };
+  }
+  function swapWedges(a, b) {
+    if (a === b || !state.drawings.some(d => onWedge(d, a) || onWedge(d, b))) return false;
+    pushHistory();
+    state.drawings = state.drawings.map(d =>
+      onWedge(d, a) ? turnStroke(d, wedgeAxis(b)) : onWedge(d, b) ? turnStroke(d, wedgeAxis(a)) : d);
+    return true;
+  }
+  function moveDown(p) {
+    if (!wholeView() || Math.hypot(p.x, p.y) > R + 10) return;
+    const from = wedgeAt(p), A = drawA();
+    const mine = state.drawings.filter(d => onWedge(d, from));
+    const ink = $('editorInk');
+    ink.innerHTML = `<defs>${mine.length ? wedgeClip(mine[0], 'inkE') : ''}</defs><g transform="rotate(${turn()})">` +
+      `<path class="mark" d="${sector(A)}" fill="${ACCENT}" fill-opacity=".2" stroke="${ACCENT}" stroke-width="5" stroke-linejoin="round"/>` +
+      `<g class="ghost" opacity=".85"><path d="${sector(A)}" transform="rotate(${f(wedgeAxis(from))})" fill="#fff" fill-opacity=".25" stroke="#fff" stroke-width="2" stroke-dasharray="10 8"/>` +
+      `${mine.map(d => strokeMarkup(d, -1, 'inkE')).join('')}</g></g>`;
+    moving = { from, to: from, start: shownAngle(p), ghost: ink.querySelector('.ghost'), mark: ink.querySelector('.mark') };
+    inkPaths = [moving.ghost];
+    editor.classList.add('moving');
+    moveTo(p);
+  }
+  function moveTo(p) {
+    if (!moving) return;
+    if (Math.hypot(p.x, p.y) > 20) moving.to = wedgeAt(p); // too close to the centre to tell wedges apart
+    moving.ghost.setAttribute('transform', `rotate(${f(shownAngle(p) - moving.start)})`);
+    moving.mark.setAttribute('transform', `rotate(${f(wedgeAxis(moving.to))})`);
+  }
+  function moveEnd(drop) {
+    if (!moving) return;
+    const m = moving;
+    moving = null;
+    editor.classList.remove('moving');
+    inkClear();
+    if (drop && swapWedges(m.from, m.to)) { save(); render(); }
+  }
+
+  // ---- Stamps: ready-made pictures, put on a wedge as ordinary pen strokes so
+  // they print, erase and move like anything drawn by hand. Each is drawn in a
+  // box about 200 units across with the middle at 0,0, and is stood upright on
+  // its wedge, top towards the rim.
+  const STAMPS = (() => {
+    const G = '#2f9e44', RD = '#b51a00', W = '#ffffff', K = '#111111', GOLD = '#f2b705', BR = '#8a5a2b', O = '#f08c00';
+    const P = t => t.split(' ').map(q => q.split(',').map(Number));
+    const circ = (cx, cy, r, n = 24) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(i * 2 * Math.PI / n), cy + r * Math.sin(i * 2 * Math.PI / n)]);
+    const star = (cx, cy, r) => Array.from({ length: 10 }, (_, i) => {
+      const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.42 : r;
+      return [cx + q * Math.cos(a), cy + q * Math.sin(a)];
+    });
+    const flip = pts => pts.map(([x, y]) => [-x, y]);
+    const box = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    // The parts of a picture, back to front. Solid shapes have straight sides;
+    // lines flow through their points unless they are sharp.
+    const solid = (c, pts, w = 0) => ({ c, w, pts, fill: true });
+    const line = (c, w, pts) => ({ c, w, pts });
+    const sharp = (c, w, pts) => ({ c, w, pts, sharp: true });
+    const dot = (c, x, y, r) => solid(c, circ(x, y, r, 12));
+    // Everything is drawn twice: first in black and a little too big, then in
+    // colour on top, which leaves a black outline round the whole picture
+    // however its parts overlap. `only` parts have no outline.
+    const EDGE = 3.5;
+    const inked = parts => [
+      ...parts.filter(k => !k.only).map(k => k.fill ? solid(K, k.pts, k.w + 2 * EDGE) : { ...k, c: K, w: k.w + 2 * EDGE }),
+      ...parts,
+    ];
+    const only = k => ({ ...k, only: true });
+    const placed = (parts, s, dx, dy) => parts.map(k => ({ ...k, w: k.w * s, pts: k.pts.map(([x, y]) => [x * s + dx, y * s + dy]) }));
+    const FL_MAIN = P('-36.1,-59 -34.8,-56.4 -34.2,-53.2 -33.2,-52.2 21.7,-48.9 21.3,-48.6 22,-46.9 21.8,-45.5 22.6,-43.9 25.3,-44.2 26,-49.1 25.1,-50.9 25.3,-53.1 25.9,-53.4 25.6,-53.9 26.5,-53.7 27.2,-54.9 31.9,-53 35.7,-52.2 36.7,-52.6 38,-51.9 37.6,-47.3 38.3,-46.8 38.7,-42.6 41.4,-31.2 43.5,-25.1 48,-14.7 55.6,-2.3 56.7,0.6 55.3,1.7 55.1,2.8 55.8,9.1 59.6,17.5 62.3,25.9 65.6,34.4 66.9,39.6 66.8,44.3 64.9,63.6 64.3,66.1 63.8,64.2 62.6,64.7 61.4,67.1 60.5,70.8 60.8,72.4 61.2,72.7 60,74 60,75 61.5,74.2 63.4,70.3 63.9,69.5 63.9,70.3 60.1,78.1 53.9,84.1 53.7,83.9 57.3,80.6 58.4,77.3 56.8,76.5 53.8,77.3 52.7,78.2 52.1,78.3 50.7,77.4 49.4,77.6 48.9,78.5 45.2,78.9 43.9,77.9 43.3,76.5 43.9,73.7 44.3,73.8 44.2,72.8 42.5,69.9 42,68 41.2,67.3 40.8,65.6 40.4,65.2 39.6,65.5 38.9,63.5 37.1,62.9 34,60.7 32.5,61.7 30.2,56.2 29.9,52.7 28.8,49.4 26.7,47.1 25.9,46.9 25.8,45.9 25,45.4 25,46.7 23.9,46.9 23.2,43.3 22.3,42.3 22.6,41.8 23.5,41.9 24.2,42.7 25,39.4 24.9,37.7 24.3,37.4 24.3,36.6 24.9,36.4 24.6,35.8 23.7,35.9 23.3,36.6 22.5,36.8 23.1,39.7 20.9,40.4 20.6,41.4 20.1,38.9 16.9,33.4 14.8,28.7 11.8,24.6 10.8,22.2 11.5,22.6 11.6,23.1 12.7,22.6 13.4,21.1 14.3,20.5 15.3,18.6 17.1,16.9 18,15.2 17.6,13.7 16,13.3 16.3,15.5 14.7,14.9 15.1,14.3 14.7,12.1 11.9,10.7 11.9,12 11.1,12.6 11.9,13.3 13.1,13.5 14,15.7 13.2,16.5 12.9,18.3 11.3,18.4 11.1,19.1 11.7,19.9 11,20.4 10.8,18 8.5,14.6 9,10.9 8.3,6.3 9,6.3 9.3,9.9 9.9,10.1 9.6,7 10.3,6.2 11.5,2 12.2,1 12.6,-2.5 12.3,-4.9 11.3,-5.5 11.7,-6.4 11,-8.6 11.9,-9.9 10.3,-12.1 10.5,-12.7 9.9,-13.8 9.2,-13.9 9.5,-15.5 5.5,-16.3 4.3,-15.1 3.6,-17.2 3.8,-18.1 1.9,-18.9 1.8,-20.2 0.4,-22.2 -0.7,-22.3 -1.1,-23.2 -2.8,-24.2 -3.1,-27.8 -5.7,-29 -7.7,-32.9 -15.8,-37.9 -18.5,-37.2 -20.8,-37.8 -20.9,-37.1 -22.8,-35.7 -22.2,-33.7 -22.4,-33.2 -24.2,-33.3 -24.6,-33.9 -26.4,-33.4 -33.5,-29.3 -34,-29.3 -33.5,-30.2 -34.2,-30.5 -35.8,-28.8 -38.5,-28.9 -37.4,-27.1 -36.2,-26.7 -31.8,-28.5 -29.8,-30.2 -29.6,-30 -31.4,-28.3 -37,-25.8 -40.6,-28 -42,-28.1 -43.3,-27.6 -44.3,-29.5 -44.6,-31.8 -44,-32.7 -44,-30.6 -43.6,-28.7 -43.1,-28.3 -42.3,-29.1 -42.2,-31 -43.5,-33.2 -44.8,-34.4 -47.2,-35.4 -48.4,-36.9 -55.1,-41.1 -62.9,-44 -72.2,-44.7 -88.2,-42.1 -87,-42.6 -87.6,-43.1 -86.9,-43.4 -86.3,-45 -85,-45.8 -86.5,-46.8 -86.7,-47.9 -85.6,-49.9 -85.8,-51.3 -88.5,-53 -88.7,-53.8 -90.4,-55.4 -89.6,-58.2 -89.8,-58.9');
+    const FL_KEYS = ['52,85.1 53,83.9 53.4,84.5 52.4,85.4', '49.9,86.3 50.6,85.5 51.4,85.5 51.1,86.1', '44.3,88.6 48.1,86.8 48.6,87.4 45.2,89', '30,91.8 31.4,89.7 32.9,88.8 34.8,87.9 35,87.4 37.7,86.1 40.5,87.5 40.8,88.5 41.8,89.4 41.5,89.6 38.6,90.6 38.3,90 36.3,90.1 36.1,90.6 32.7,92.1 30,92.4', '25.8,92.4 28.7,91.9 28,92.8 26.7,93.1 25.8,92.9', '22.7,92 23.2,91.3 24.1,91.5 23.7,92.3', '20.6,41.9 21,42.3 22.4,46.5 23,47.1 24.3,47.6 24.8,47.3 25.8,47.7 24.8,48.3 24.1,48.3 22.6,47.3 22.1,46.7 21.1,44.4 20.6,42.9', '6.8,90.3 7.9,90.1 8.2,90.5 6.8,90.8', '-29.1,-30.7 -27,-31.7 -27,-31.1 -28.2,-30.3 -29,-30.2'].map(P);
+    const HAT_BODY = P('-83.2,14.1 -78.1,1.9 -71.8,-9.1 -64.5,-19 -56.3,-27.6 -47.3,-34.8 -37.5,-40.5 -27.1,-44.5 -16.1,-46.7 -4.6,-47 7.2,-45.3 19.3,-41.5 25.4,-38.7 31.5,-35.4 43.9,-26.9 56.2,-15.9 62.3,-9.5 54.9,-12.8 48.1,-13.5 41.9,-11.8 38.1,-9.6 34.6,-6.5 29.6,-0.5 23.7,9.6 17.3,24.7 12.8,38');
+    // The hat keeps the heavier outline it was drawn with
+    const BRIM = [[-89.4, 21.4], [14.9, 47.4]];
+    const hat = [solid(K, HAT_BODY, 13.8), line(K, 40.4, BRIM), dot(K, 62.8, -2.7, 27.1),
+      solid(RD, HAT_BODY), line(W, 26.7, BRIM), dot(W, 62.8, -2.7, 20.2)];
+    const holly = [[-4, 8], [-22, -10], [-30, 2], [-48, -10], [-54, 6], [-76, 4], [-66, 22], [-78, 36], [-56, 38], [-50, 54], [-34, 44], [-22, 56], [-14, 36]];
+    const bow = [[0, -34], [-22, -62], [-46, -58], [-42, -30]];
+    const frond = (...pts) => line(G, 10, [[8, -30], ...pts]);
+    const list = [
+      ['florida', 'Florida in a Santa hat', [
+        solid(G, FL_MAIN), ...FL_KEYS.map(k => solid(G, k, 4.2)),
+        ...placed(hat, 0.5453, 42.3, -67.2),
+      ]],
+      ['snowman', 'Snowman', inked([
+        sharp(BR, 4, [[-24, -10], [-58, -32]]), sharp(BR, 4, [[-46, -24], [-56, -14]]),
+        sharp(BR, 4, [[24, -10], [58, -32]]), sharp(BR, 4, [[46, -24], [56, -14]]),
+        dot(W, 0, 56, 40), dot(W, 0, -4, 29), dot(W, 0, -50, 21),
+        only(dot(K, 0, -10, 3.2)), only(dot(K, 0, 6, 3.2)), only(dot(K, 0, 44, 3.4)), only(dot(K, 0, 62, 3.4)),
+        only(dot(K, -7, -56, 2.6)), only(dot(K, 7, -56, 2.6)),
+        line(RD, 9, [[-21, -31], [0, -27], [21, -31]]), sharp(RD, 9, [[13, -28], [20, -9]]),
+        solid(O, [[1, -52], [24, -46], [1, -43]]),
+        only(solid(K, box(-15, -100, 15, -70))), only(sharp(K, 7, [[-26, -70], [26, -70]])), only(sharp(RD, 6, [[-12, -77], [12, -77]])),
+      ])],
+      ['palm', 'Christmas palm tree', inked([
+        line(BR, 11, [[-6, 90], [-10, 50], [-4, 10], [8, -30]]),
+        frond([-20, -56], [-52, -54], [-78, -30]), frond([-18, -38], [-44, -24], [-58, 4]),
+        frond([36, -56], [66, -52], [88, -28]), frond([36, -36], [58, -20], [68, 8]), frond([12, -56], [8, -74]),
+        dot(BR, 0, -22, 6.5), dot(BR, 16, -22, 6.5),
+        dot(RD, -79, -22, 6.5), dot(GOLD, -59, 12, 6.5), dot(RD, 89, -20, 6.5), dot(GOLD, 69, 16, 6.5),
+        dot(GOLD, -9, 62, 5), dot(RD, -7, 36, 5), dot(GOLD, -1, 10, 5),
+        solid(GOLD, star(8, -90, 17)),
+      ])],
+      ['tree', 'Christmas tree', inked([
+        solid(BR, box(-11, 34, 11, 64)),
+        solid(G, [[0, -84], [-30, -44], [-15, -44], [-48, -4], [-28, -4], [-64, 40], [64, 40], [28, -4], [48, -4], [15, -44], [30, -44]]),
+        dot(RD, -8, -30, 6), dot(GOLD, 13, -18, 6), dot(RD, -25, 18, 6), dot(GOLD, 2, 6, 6), dot(RD, 31, 24, 6), dot(GOLD, -42, 30, 6), dot(W, 8, 28, 6),
+        solid(GOLD, star(0, -96, 19)),
+      ])],
+      ['star', 'Star', inked([solid(GOLD, star(0, 6, 86))])],
+      ['cane', 'Candy cane', inked([
+        line(W, 17, [[-16, 90], [-16, -36], [-10, -64], [12, -80], [34, -66], [40, -40]]),
+        ...[[-16, 72], [-16, 44], [-16, 16], [-16, -12], [-15, -40], [-7, -66], [13, -79], [33, -66], [39, -46]]
+          .map(([x, y]) => only(sharp(RD, 6.5, [[x - 5, y + 5], [x + 5, y - 5]]))),
+        solid(G, [[-16, 30], [-46, 14], [-46, 46]]), solid(G, [[-16, 30], [14, 14], [14, 46]]), dot(G, -16, 30, 6),
+      ])],
+      ['present', 'Present', inked([
+        solid(RD, box(-50, -8, 50, 72)), solid(RD, box(-58, -32, 58, -8)),
+        only(sharp(W, 13, [[0, -30], [0, 70]])), only(sharp(K, 2.5, [[-50, -8], [50, -8]])),
+        solid(G, bow), solid(G, flip(bow)), dot(G, 0, -36, 8),
+      ])],
+      ['holly', 'Holly', inked([
+        solid(G, holly), solid(G, flip(holly)),
+        only(sharp(K, 2.5, [[-12, 14], [-62, 30]])), only(sharp(K, 2.5, [[12, 14], [62, 30]])),
+        dot(RD, -10, -4, 10), dot(RD, 10, -4, 10), dot(RD, 0, -21, 10),
+      ])],
+      ['bauble', 'Bauble', inked([
+        line(K, 2, circ(0, -58, 8, 12).concat([[8, -58]])),
+        dot(RD, 0, 16, 48), solid(GOLD, box(-12, -46, 12, -32)),
+        only(sharp(W, 6, [[-41, 10], [-27, 24], [-13, 10], [0, 24], [13, 10], [27, 24], [41, 10]])),
+        only(dot(W, -20, 44, 3.5)), only(dot(W, 0, 50, 3.5)), only(dot(W, 20, 44, 3.5)),
+      ])],
+      ['hat', 'Santa hat', hat],
+    ];
+    // A point given twice keeps its corner when a line is smoothed
+    return list.map(([id, name, parts]) => ({ id, name, strokes: parts.map(k => ({
+      c: k.c, w: f(k.w), ...(k.fill ? { fill: true } : {}),
+      pts: k.pts.flatMap((q, i) => Array(k.sharp && i && i < k.pts.length - 1 ? 2 : 1).fill({ x: f(q[0]), y: f(q[1]) })),
+    })) }));
+  })();
+  const svgURL = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const curStamp = () => STAMPS.find(st => st.id === state.stamp) || STAMPS[0];
+  const stampThumb = st => svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-112 -126 224 232"><rect x="-112" y="-126" width="224" height="232" fill="${PAPER}"/>` +
+    `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${st.strokes.map(k => `<path d="${strokeD(k)}" stroke="${k.c}" stroke-width="${k.w}"${k.fill ? ` fill="${k.c}"` : ''}/>`).join('')}</g></svg>`);
+  // With the pen limited to a set of colours, a stamp uses the nearest of them
+  function stampColor(c) {
+    if (!state.colorCount) return c;
+    const rgb = v => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)), a = rgb(c);
+    const far = v => rgb(v).reduce((t, x, i) => t + (x - a[i]) ** 2, 0);
+    return colors().reduce((best, v) => far(v) < far(best) ? v : best);
+  }
+  // ---- Select in Draw mode: pick up a line, or a whole stamp, then move it,
+  // resize it by a corner or turn it by the round handle. Everything is worked
+  // out on the sheet from the lines as they were when the drag began.
+  const viewTurn = () => wholeView() ? turn() : -wedgeAxis(homeWedge());   // from the sheet to the picture, in degrees
+  const onSheet = p => rot(p, -viewTurn());
+  function selBox() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const i of drawSel) {
+      const d = state.drawings[i], h2 = d.w / 2;
+      for (const q of d.pts) {
+        const v = rot(q, viewTurn());
+        x0 = Math.min(x0, v.x - h2); y0 = Math.min(y0, v.y - h2); x1 = Math.max(x1, v.x + h2); y1 = Math.max(y1, v.y + h2);
+      }
+    }
+    return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  function selMarkup() {
+    const b = selBox(), u = px(), m = 6 * u, x0 = b.x0 - m, y0 = b.y0 - m, x1 = b.x1 + m, y1 = b.y1 + m, top = y0 - 30 * u;
+    const corner = (x, y) => `<rect class="h" data-xh="s" x="${f(x - 6 * u)}" y="${f(y - 6 * u)}" width="${f(12 * u)}" height="${f(12 * u)}" rx="${f(2 * u)}"/>`;
+    return `<g class="xf" fill="#fff" stroke="${ACCENT}" stroke-width="${f(1.6 * u)}">` +
+      `<rect x="${f(x0)}" y="${f(y0)}" width="${f(x1 - x0)}" height="${f(y1 - y0)}" fill="none" stroke-dasharray="${f(6 * u)} ${f(4 * u)}" pointer-events="none"/>` +
+      `<line x1="${f(b.cx)}" y1="${f(y0)}" x2="${f(b.cx)}" y2="${f(top)}" pointer-events="none"/>` +
+      corner(x0, y0) + corner(x1, y0) + corner(x1, y1) + corner(x0, y1) +
+      `<circle data-xh="r" cx="${f(b.cx)}" cy="${f(top)}" r="${f(7.5 * u)}"/>` +
+      // a wide invisible ring round each handle, for fingers
+      `<circle data-xh="r" cx="${f(b.cx)}" cy="${f(top)}" r="${f(16 * u)}" fill="transparent" stroke="none"/></g>`;
+  }
+  let xf = null;           // the drag in progress: { kind, start, c, orig, started }
+  function selectDown(e, p) {
+    const hd = e.target.dataset && e.target.dataset.xh;
+    let kind = 'move';
+    if (hd && drawSel.length) kind = hd === 'r' ? 'turn' : 'size';
+    else {
+      const g = e.target.closest && e.target.closest('[data-d]');
+      if (!g) { if (drawSel.length) { drawSel = []; render(); } return; }
+      const i = +g.dataset.d, d = state.drawings[i];
+      if (!drawSel.includes(i)) {
+        const group = d.g ? state.drawings.map((o, n) => o.g === d.g ? n : -1).filter(n => n >= 0) : [i];
+        drawSel = e.shiftKey ? [...new Set([...drawSel, ...group])] : group;
+        render();
+      }
+    }
+    const b = selBox();
+    xf = {
+      kind, start: onSheet(p), c: onSheet({ x: b.cx, y: b.cy }), started: false,
+      orig: drawSel.map(i => ({ pts: state.drawings[i].pts.map(q => ({ ...q })), w: state.drawings[i].w })),
+    };
+  }
+  function selectMove(e) {
+    const p = onSheet(rawPoint(e)), c = xf.c, snap = state.snap || e.shiftKey;
+    let map, k = 1;
+    if (xf.kind === 'move') {
+      let dx = p.x - xf.start.x, dy = p.y - xf.start.y;
+      if (!xf.started && Math.hypot(dx, dy) < 3 * px()) return;
+      if (snap) { // the middle of the selection catches the middle line of its wedge
+        const ax = state.drawings[drawSel[0]].axis, mid = rot({ x: c.x + dx, y: c.y + dy }, -ax);
+        if (Math.abs(mid.x) < 12) { const on = rot({ x: 0, y: mid.y }, ax); dx = on.x - c.x; dy = on.y - c.y; }
+      }
+      map = q => ({ x: q.x + dx, y: q.y + dy });
+    } else if (xf.kind === 'size') {
+      k = Math.min(20, Math.max(0.05, dist(p, c) / Math.max(dist(xf.start, c), 1)));
+      if (snap) k = Math.max(0.1, Math.round(k * 10) / 10);
+      map = q => ({ x: c.x + (q.x - c.x) * k, y: c.y + (q.y - c.y) * k });
+    } else {
+      let a = (Math.atan2(p.y - c.y, p.x - c.x) - Math.atan2(xf.start.y - c.y, xf.start.x - c.x)) * 180 / Math.PI;
+      if (snap) a = Math.round(a / 15) * 15;
+      map = q => { const t = rot({ x: q.x - c.x, y: q.y - c.y }, a); return { x: c.x + t.x, y: c.y + t.y }; };
+    }
+    if (!xf.started) { pushHistory(); xf.started = true; }
+    drawSel.forEach((i, n) => {
+      const d = state.drawings[i], o = xf.orig[n];
+      d.pts = o.pts.map(q => { const t = map(q); return { x: f(t.x), y: f(t.y) }; });
+      d.w = o.w ? Math.min(60, Math.max(1, f(o.w * k))) : 0;
+    });
+    renderSoon();
+  }
+  function selectEnd() {
+    if (xf && xf.started) save();
+    xf = null;
+  }
+  function removeSelected() {
+    if (mode === 'cut') { removeShape(selected); return; }
+    if (!drawSel.length) return;
+    pushHistory();
+    state.drawings = state.drawings.filter((_, i) => !drawSel.includes(i));
+    drawSel = []; save(); render();
+  }
+
+  let stamping = null;     // { home, strokes }: the stamp being placed
+  function stampShow(p) {
+    const st = stamping, ax = wedgeAxis(st.home), s = state.stampSize, whole = wholeView();
+    const c = rot(p, whole ? -turn() : ax), thin = f(MIN_LINE * 2 * R / printMM());
+    st.strokes = curStamp().strokes.map(k => ({
+      pts: k.pts.map(q => { const t = rot({ x: q.x * s, y: q.y * s }, ax); return { x: f(c.x + t.x), y: f(c.y + t.y) }; }),
+      color: stampColor(k.c), w: k.fill ? f(k.w * s) : Math.max(thin, f(k.w * s)), ...(k.fill ? { fill: true } : {}), g: st.g,
+      n: state.drawN, all: drawAll(), mirror: drawAll() && state.drawMirror, axis: ax,
+    }));
+    const d = st.strokes[0];
+    $('editorInk').innerHTML = `<defs>${wedgeKey(d) ? wedgeClip(d, 'inkE') : ''}<clipPath id="inkE">` +
+      (whole ? `<circle r="${R}"/>` : `<path d="${sector(drawA())}"/>`) + `</clipPath></defs>` +
+      `<g clip-path="url(#inkE)"><g transform="rotate(${whole ? turn() : f(-ax)})">${st.strokes.map(k => strokeMarkup(k, -1, 'inkE')).join('')}</g></g>`;
+    inkPaths = [$('editorInk')];
+  }
+  function stampDown(p) {
+    let home = homeWedge();
+    // On the whole snowflake the stamp goes on the wedge that was pressed
+    if (wholeView() && state.drawWedge !== 'all' && Math.hypot(p.x, p.y) <= R + 10 && wedgeAt(p) !== home) {
+      home = state.drawWedge = wedgeAt(p);
+      syncControls(); render();
+    }
+    // The parts of a stamp share a number, so they are picked up, moved and erased together
+    stamping = { home, g: 1 + state.drawings.reduce((m, d) => Math.max(m, d.g || 0), 0) };
+    stampShow(p);
+  }
+  function stampEnd(drop) {
+    if (!stamping) return;
+    const made = stamping.strokes.filter(onPaper);
+    stamping = null;
+    inkClear();
+    if (!drop || !made.length) return;
+    pushHistory();
+    state.drawings.push(...made);
+    save(); render();
+  }
+
   function penDown(e) {
     if (tool === 'erase') { erasing = true; removeStroke(e.target); return; }
     const p = rawPoint(e);
+    if (tool === 'move') { moveDown(p); return; }
+    if (tool === 'stamp') { stampDown(p); return; }
+    if (tool === 'select') { selectDown(e, p); return; }
     // On the whole snowflake a grown-up picks the wedge to draw on by pressing it
     let home = homeWedge();
     if (wholeView() && !state.kid && Math.hypot(p.x, p.y) <= R + 10) {
@@ -1313,6 +1660,9 @@
   function penMove(e) {
     // Rubbing the eraser over lines removes them; the pointer is captured, so look up what is under it
     if (erasing) { removeStroke(document.elementFromPoint(e.clientX, e.clientY) || editor); return; }
+    if (moving) { moveTo(rawPoint(e)); return; }
+    if (stamping) { stampShow(rawPoint(e)); return; }
+    if (xf) { selectMove(e); return; }
     if (!penDraft) return;
     if (tool === 'stroke') penDraft.pts[1] = toSheet(constrain(anchor, rawPoint(e), e));
     else {
@@ -1330,8 +1680,11 @@
     }
     inkSoon();
   }
-  function penEnd() {
+  function penEnd(cancelled) {
     erasing = false;
+    moveEnd(!cancelled);
+    stampEnd(!cancelled);
+    selectEnd();
     if (!penDraft) return;
     const d = penDraft;
     penDraft = null;
@@ -1481,7 +1834,7 @@
   function pointerEnd(e) {
     if (e.pointerId !== activeId) return;
     activeId = null;
-    if (mode === 'draw') { penEnd(); return; }
+    if (mode === 'draw') { penEnd(e.type === 'pointercancel'); return; }
     if (tool === 'select') {
       if (dragging && moveStarted) save();
       dragging = false; activeHandle = null; return;
@@ -1517,17 +1870,22 @@
     if (draft) finishPoly();
     cancelDraft();
     tool = t;
-    if (t !== 'erase') lastTool[mode] = t;
-    if (t !== 'select') selected = -1;
+    // Wedges are moved on the whole snowflake; the tool goes back to the pen with the single wedge
+    if (t === 'move') fullView = state.drawN > 1;
+    else if (t !== 'erase') lastTool[mode] = t;
+    if (t !== 'select') { selected = -1; drawSel = []; }
     for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === t);
     editor.setAttribute('class', `canvas tool-${t}`);
-    $('toolBtn').replaceChildren(document.querySelector(`#tools [data-tool="${t}"] svg`).cloneNode(true));
+    // The stamp tool shows the picture in hand, and its pictures sit under the tools
+    $('toolBtn').replaceChildren(t === 'stamp' ? h('img', { src: stampThumb(curStamp()), alt: curStamp().name })
+      : document.querySelector(`#tools [data-tool="${t}"] svg`).cloneNode(true));
+    $('stampPanel').hidden = t !== 'stamp';
     setHint();
     render();
   }
   function setMode(m) {
     if (draft) finishPoly();
-    mode = m; fullView = false;
+    mode = m; fullView = false; drawSel = [];
     for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m);
     for (const el of document.querySelectorAll('#bar [data-m]')) el.hidden = el.dataset.m !== m;
     $('workTitle').textContent = m === 'cut' ? 'Folded paper' : 'Drawing wedge';
@@ -1561,6 +1919,12 @@
     $('sizes').replaceChildren(...PEN_SIZES.map(([mm, name]) => h('button', {
       type: 'button', 'data-size': mm, title: `${name} · ${mm} mm`, 'aria-label': `${name} pen`, 'aria-pressed': String(mm === state.penMM),
     }, h('i', { style: `width:${penDot(mm)}px;height:${penDot(mm)}px` }))));
+    $('stamps').replaceChildren(...STAMPS.map(st => h('button', {
+      type: 'button', 'data-stamp': st.id, title: st.name, 'aria-label': st.name, 'aria-pressed': String(st === curStamp()),
+    }, h('img', { src: stampThumb(st), alt: '' }))));
+    $('stampSizes').replaceChildren(...STAMP_SIZES.map(([z, name]) => h('button', {
+      type: 'button', 'data-zoom': z, 'aria-pressed': String(z === state.stampSize),
+    }, name)));
     $('sizeBtn').title = `Line size. Sizes are for the 3D print, which is ${fmt(ps3.size)} ${ps3.unit} across; change that in Menu, 3D print`;
 
     const n = state.drawN, dn = $('drawN'), dw = $('drawWedge');
@@ -1602,7 +1966,9 @@
   for (const b of document.querySelectorAll('#tools [data-tool]')) b.title = `${b.dataset.name} (${b.dataset.key})`;
   $('tools').addEventListener('click', e => {
     const b = e.target.closest('[data-tool]');
-    if (b) { setTool(b.dataset.tool); openPick(null); }
+    if (!b) return;
+    setTool(b.dataset.tool);
+    if (b.dataset.tool !== 'stamp') openPick(null); // choosing Stamp leaves the picker open on its pictures
   });
   // ---- The bar: each button shows the current choice and opens a picker.
   // The lists are drawn from the hidden selects and checkboxes, which hold the values.
@@ -1651,7 +2017,11 @@
     $('slotBtn').replaceChildren(h('small', null, 'Size'), String(state.width));
     $('pageBtn').replaceChildren(h('small', null, 'Page'), paperSize().name);
   }
-  $('mini').addEventListener('click', () => { fullView = !fullView; cancelDraft(); setHint(); render(); });
+  $('mini').addEventListener('click', () => {
+    fullView = !fullView; cancelDraft();
+    if (tool === 'move' && !fullView) { setTool(lastTool.draw === 'move' ? 'pen' : lastTool.draw); return; }
+    setHint(); render();
+  });
   $('snap').addEventListener('change', e => { state.snap = e.target.checked; save(); });
   $('fold').addEventListener('change', e => { state.fold = +e.target.value; save(); render(); });
   let widthEditing = false;
@@ -1677,13 +2047,13 @@
   });
   $('undo').addEventListener('click', undo);
   $('redo').addEventListener('click', redo);
-  $('del').addEventListener('click', () => removeShape(selected));
+  $('del').addEventListener('click', removeSelected);
   $('clear').addEventListener('click', async () => {
     const what = mode === 'cut' ? 'cuts' : 'drawings';
     if (!await confirmDlg(`Clear all ${what}?`, `This removes every ${mode === 'cut' ? 'cut' : 'drawn line'} from the design. You can bring them back with Undo.`, `Clear ${what}`, true)) return;
     pushHistory();
     if (mode === 'cut') state.shapes = []; else state.drawings = [];
-    selected = -1; cancelDraft(); save(); render();
+    selected = -1; drawSel = []; cancelDraft(); save(); render();
   });
 
   $('penColor').addEventListener('input', e => { state.penColor = cleanColor(e.target.value); save(); });
@@ -1704,6 +2074,19 @@
     if (tool === 'erase') setTool('pen');
     openPick(null);
     syncControls(); save();
+  });
+  // Choosing a stamp or its size picks up the stamp tool
+  $('stamps').addEventListener('click', e => {
+    const b = e.target.closest('[data-stamp]');
+    if (!b) return;
+    state.stamp = b.dataset.stamp;
+    setTool('stamp'); openPick(null); syncControls(); save();
+  });
+  $('stampSizes').addEventListener('click', e => {
+    const b = e.target.closest('[data-zoom]');
+    if (!b) return;
+    state.stampSize = +b.dataset.zoom;
+    setTool('stamp'); syncControls(); save();
   });
   $('drawN').addEventListener('change', e => {
     state.drawN = cleanN(e.target.value); state.drawWedge = 'all';
@@ -1874,7 +2257,7 @@
   function openDesign(d) {
     pushHistory();
     applyDesign(d);
-    selected = -1; cancelDraft(); syncControls(); save(); render();
+    selected = -1; drawSel = []; cancelDraft(); syncControls(); save(); render();
   }
   async function storeDesign() {
     const lib = readLib().filter(d => d.name !== state.name);
@@ -1916,7 +2299,7 @@
   function blank() {
     pushHistory();
     state.shapes = []; state.drawings = []; state.name = '';
-    selected = -1; cancelDraft(); syncControls(); save(); render();
+    selected = -1; drawSel = []; cancelDraft(); syncControls(); save(); render();
   }
   async function newDesign() { if (await guardUnsaved('Start a new design?')) blank(); }
   async function removeFromLib(name) {
@@ -2210,6 +2593,13 @@
     const rest = inks.filter(i => i !== pr.flakeTool);
     return (rest.length ? rest : inks)[j % (rest.length || inks.length)];
   }
+  // The lines of a wedge's text, each a list of words; / starts a new line
+  const textLines = j => (state.print.texts[j] || '').split('/').map(s => s.trim().split(/\s+/).filter(Boolean)).filter(l => l.length);
+  // Word k of wedge j, counted through all its lines, may have a tool of its own
+  function wordTool(j, k) {
+    const t = (state.print.wordTools[j] || [])[k];
+    return Number.isInteger(t) && inkTools().includes(t) ? t : textTool(j);
+  }
   const flakeTool = () => inkTools().includes(state.print.flakeTool) ? state.print.flakeTool : inkTools()[0];
   // Fill the tools from the colours used most in the drawing
   function toolsFromDrawing() {
@@ -2248,14 +2638,26 @@
     const w = Math.max(1, ...ws) + 2 * pad, hh = hs.reduce((a, b) => a + b, 0) + gap * (lines.length - 1) + 2 * pad;
     cv.width = w; cv.height = Math.ceil(hh);
     c.font = fontCSS(em); c.fillStyle = '#fff';
-    let y = pad;
+    // k: which word of the text each pixel belongs to, counted through the lines.
+    // Words are split half way across the space between them.
+    const k = new Uint8Array(cv.width * cv.height), space = c.measureText(' ').width;
+    let y = pad, first = 0;
     lines.forEach((t, i) => {
-      c.fillText(t, (w - ws[i]) / 2 + ms[i].actualBoundingBoxLeft, y + ms[i].actualBoundingBoxAscent);
+      const x0 = (w - ws[i]) / 2 + ms[i].actualBoundingBoxLeft, parts = t.split(' ');
+      c.fillText(t, x0, y + ms[i].actualBoundingBoxAscent);
+      const ends = parts.slice(0, -1).map((_, n) => x0 + c.measureText(parts.slice(0, n + 1).join(' ')).width + space / 2);
+      const y1 = i === lines.length - 1 ? cv.height : Math.min(cv.height, Math.ceil(y + hs[i] + gap / 2));
+      for (let yy = i ? Math.floor(y - gap / 2) : 0; yy < y1; yy++)
+        for (let xx = 0, n = 0; xx < cv.width; xx++) {
+          while (n < ends.length && xx >= ends[n]) n++;
+          k[yy * cv.width + xx] = first + n;
+        }
+      first += parts.length;
       y += hs[i] + gap;
     });
     const img = c.getImageData(0, 0, cv.width, cv.height).data, a = new Uint8Array(cv.width * cv.height);
     for (let i = 0; i < a.length; i++) a[i] = img[i * 4 + 3];
-    return { w: cv.width, h: cv.height, a };
+    return { w: cv.width, h: cv.height, a, k };
   }
 
   // Distance from every pixel to the nearest set pixel, in thirds of a pixel
@@ -2380,7 +2782,11 @@
     say('Drawing the front');
     const minW = MIN_LINE / mpu;
     let thin = 0;
-    const ds = state.drawings.map(d => { if (d.w < minW - 1e-6) thin++; return { ...d, w: Math.max(d.w, minW), tool: nearestTool(d.color) }; });
+    const ds = state.drawings.map(d => {
+      if (d.fill) return { ...d, tool: nearestTool(d.color) };
+      if (d.w < minW - 1e-6) thin++;
+      return { ...d, w: Math.max(d.w, minW), tool: nearestTool(d.color) };
+    });
     if (thin) notes.push(`${thin} drawn line${thin === 1 ? ' was' : 's were'} thinner than ${MIN_LINE} mm and ${thin === 1 ? 'has' : 'have'} been thickened to print.`);
     const sil0 = await raster(snowflakeMarkup(state.shapes, 'p3', '#fff'));
     for (let i = 0; i < N; i++) sil0[i] = sil0[i] > 127 ? 1 : 0;
@@ -2438,7 +2844,7 @@
     say('Lettering the back');
     const silB = flipX(sil, W, H), sil0B = flipX(sil0, W, H), collarB = flipX(collar, W, H);
     const back = new Uint8Array(N).fill(base);
-    const words = blades.map((_, j) => (pr.texts[j] || '').split('/').map(s => s.trim()).filter(Boolean));
+    const words = blades.map((_, j) => textLines(j).map(l => l.join(' ')));
     const density = pr.flakes;
     if (words.some(l => l.length) || density) {
       if (words.some(l => l.length)) await loadFonts();
@@ -2517,11 +2923,12 @@
       // Put the letters on the page
       for (const jb of jobs) {
         if (!jb.em) continue;
-        const m = textBitmap(jb.lines, jb.em), tool = textTool(jb.j), reach = jb.r0 + Math.hypot(m.w, m.h);
+        const m = textBitmap(jb.lines, jb.em), reach = jb.r0 + Math.hypot(m.w, m.h);
         const rot = jb.outward ? jb.phi : jb.phi + Math.PI, cs = Math.cos(rot), sn = Math.sin(rot);
         const ox = cx + jb.r0 * Math.sin(jb.phi), oy = cy - jb.r0 * Math.cos(jb.phi);
         const x0 = Math.max(0, Math.floor(cx - reach)), x1 = Math.min(W, Math.ceil(cx + reach));
         const y0 = Math.max(0, Math.floor(cy - reach)), y1 = Math.min(H, Math.ceil(cy + reach));
+        const tools = jb.lines.join(' ').split(' ').map((_, k) => wordTool(jb.j, k));
         for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
           let u, v;
           if (jb.curved) {
@@ -2537,7 +2944,7 @@
           }
           const ui = Math.round(u), vi = Math.round(v);
           if (ui < 0 || vi < 0 || ui >= m.w || vi >= m.h || m.a[vi * m.w + ui] < 128) continue;
-          if (silB[y * W + x]) back[y * W + x] = tool;
+          if (silB[y * W + x]) back[y * W + x] = tools[m.k[vi * m.w + ui]];
         }
         await tick();
       }
@@ -2921,10 +3328,29 @@
     const wordRows = blades.map((_, j) => {
       const sel = toolSel(() => textTool(j), v => { pr.textTools[j] = v; });
       sels.push(sel);
-      return h('div', { class: 'p3-row' }, h('span', null, `Wedge ${j + 1}`),
+      // With more than one word, each can be given a tool of its own
+      const each = h('div', { class: 'p3-words' });
+      each.fill = () => {
+        const ws = textLines(j).flat();
+        each.hidden = ws.length < 2;
+        each.replaceChildren(...(ws.length < 2 ? [] : ws.map((word, k) => {
+          const mine = (pr.wordTools[j] || [])[k];
+          const s = h('select', { title: `Tool for “${word}”`, onchange: e => {
+            const a = pr.wordTools[j] = (pr.wordTools[j] || []).slice();
+            for (let i = 0; i <= k; i++) if (a[i] === undefined) a[i] = null;
+            a[k] = e.target.value === '' ? null : +e.target.value;
+            refresh();
+          } }, h('option', { value: '' }, 'Same'), inkTools().map(i => h('option', { value: i }, `Tool ${i + 1}`)));
+          s.value = Number.isInteger(mine) && inkTools().includes(mine) ? mine : '';
+          return h('label', null, word, s);
+        })));
+      };
+      each.fill();
+      sels.push(each);
+      return [h('div', { class: 'p3-row' }, h('span', null, `Wedge ${j + 1}`),
         h('input', { type: 'text', maxlength: 40, value: pr.texts[j] || '', placeholder: 'Name or words', onkeydown: noEnter,
-          oninput: e => { pr.texts[j] = e.target.value.slice(0, 40); refresh(); } }), sel);
-    });
+          oninput: e => { pr.texts[j] = e.target.value.slice(0, 40); each.fill(); refresh(); } }), sel), each];
+    }).flat();
     const dens = h('input', { type: 'range', min: 0, max: 10, step: 1, value: pr.flakes, oninput: e => { pr.flakes = +e.target.value; densVal.textContent = pr.flakes ? pr.flakes : 'none'; refresh(); } });
     const densVal = h('span', null, pr.flakes ? String(pr.flakes) : 'none');
     const flakeSel = toolSel(flakeTool, v => { pr.flakeTool = v; });
@@ -2962,7 +3388,7 @@
               lab('Colour depth', numIn('depth', 0.2, 2, 0.2, 'How deep the colours go into each face. The paper colour fills the middle, so one side does not show through the other'), 'mm')),
             line(lab('', holeOn, 'Hole for a string, reinforced, at the top of'), holeAt)),
           group('Words on the back',
-            para('One word bends round its wedge. Put / between words to stack them in straight lines.'),
+            para('One line bends round its wedge. Put / between words to stack them in straight lines. With several words on a wedge, each can be printed with its own tool.'),
             ...wordRows, line(lab('Lettering', font))),
           group('Snowflakes on the back',
             line(lab('How many', dens, densVal), lab('Printed with', flakeSel),
@@ -2989,8 +3415,134 @@
     save(); syncControls();
   }
 
+  // ---- New from saved wedges: a snowflake put together from the wedges drawn
+  // on saved designs, with the cuts of any one of them.
+  const foldOf = d => +d.fold === 30 ? 30 : 60;
+  // The single wedges a saved design has drawings on, in order round the snowflake
+  function wedgesOf(d) {
+    const groups = new Map();
+    for (const s of (Array.isArray(d.drawings) ? d.drawings : []).flatMap(s => cleanStroke(s, foldOf(d)))) {
+      if (s.all || !onPaper(s)) continue;
+      const axis = mod(s.axis, 360), key = `${s.n}:${Math.round(axis * 100)}`;
+      if (!groups.has(key)) groups.set(key, { n: s.n, axis, strokes: [] });
+      groups.get(key).strokes.push(s);
+    }
+    return [...groups.values()].sort((a, b) => a.axis - b.axis);
+  }
+  function wedgeThumb(w) {
+    const sec = sector(360 / w.n);
+    return svgURL(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${sectorBox(360 / w.n)}"><defs><clipPath id="c"><path d="${sec}"/></clipPath></defs>` +
+      `<path d="${sec}" fill="${PAPER}"/><g clip-path="url(#c)"><g transform="rotate(${f(-w.axis)})" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+      w.strokes.map(s => `<path d="${strokeD(s)}" stroke="${s.color}" stroke-width="${f(s.w)}"${s.fill ? ` fill="${s.color}"` : ''}/>`).join('') + '</g></g></svg>');
+  }
+  // m: { n, pattern (the name of a saved design, or ''), slots: a wedge or null for each place }
+  function mixDesign(m) {
+    const pat = m.pattern && inLib(m.pattern);
+    const base = pat || design(), fold = pat ? foldOf(pat) : state.fold;
+    return {
+      ...base, fold, name: '', drawN: m.n, shapes: pat ? pat.shapes : [],
+      drawings: m.slots.flatMap((w, j) => w ? w.strokes.map(s => ({
+        ...turnStroke(s, axisOf(j, m.n, fold), m.n), all: false, mirror: false, ...(s.g ? { g: (j + 1) * 100000 + s.g % 100000 } : {}),
+      })) : []),
+    };
+  }
+  // The new snowflake, with a place to press over each wedge. Drawn by borrowing the current state for a moment
+  function mixMarkup(m) {
+    const keep = JSON.stringify(state);
+    try {
+      applyDesign(mixDesign(m));
+      const sec = sector(360 / m.n);
+      return turned(snowflakeMarkup(state.shapes, 'mixP', PAPER, state.drawings) + '<g class="slots" stroke-linejoin="round">' +
+        m.slots.map((_, j) => `<path data-slot="${j}"${j === m.sel ? ' class="on"' : ''} d="${sec}" transform="rotate(${f(wedgeAxis(j))})"/>`).join('') + '</g>');
+    } finally { Object.assign(state, JSON.parse(keep)); }
+  }
+  async function mixDialog() {
+    const lib = readLib();
+    const sources = lib.map(d => ({ name: d.name, wedges: wedgesOf(d) })).filter(s => s.wedges.length);
+    if (!sources.length) {
+      await alertDlg('No saved wedges yet', 'None of the designs saved in this browser has drawings on a single wedge. In Draw mode, set “Draw on” to one wedge (or use Kid mode), draw, and save the design. Its wedges can then be used here.');
+      return;
+    }
+    const counts = [...new Set(sources.flatMap(s => s.wedges.map(w => w.n)))].sort((a, b) => a - b);
+    const tally = n => sources.reduce((t, s) => t + s.wedges.filter(w => w.n === n).length, 0);
+    const n0 = counts.includes(state.drawN) ? state.drawN : counts.reduce((a, b) => tally(b) > tally(a) ? b : a);
+    const withCuts = lib.find(d => Array.isArray(d.shapes) && d.shapes.length);
+    const m = { n: n0, sel: 0, slots: Array(n0).fill(null), pattern: inLib(state.name) ? state.name : withCuts ? withCuts.name : '' };
+
+    const prev = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    prev.setAttribute('class', 'mix-prev');
+    prev.setAttribute('viewBox', `${-R - 12} ${-R - 12} ${2 * R + 24} ${2 * R + 24}`);
+    const pal = h('div', { class: 'mix-pal' }), note = h('p');
+    let carried = null; // the wedge being dragged from the list
+    const place = (j, w) => {
+      m.slots[j] = w;
+      // Move on to the next empty place, so a snowflake can be filled with one click per wedge
+      const next = m.slots.findIndex((s, k) => !s && k > j);
+      m.sel = next >= 0 ? next : m.slots.indexOf(null) >= 0 ? m.slots.indexOf(null) : j;
+      show();
+    };
+    const show = () => {
+      prev.innerHTML = mixMarkup(m);
+      const left = m.slots.filter(s => !s).length;
+      note.textContent = left === m.n ? 'Click a drawing on the right to put it on the highlighted wedge, or drag it onto any wedge.'
+        : left ? `${left} wedge${left === 1 ? ' is' : 's are'} still empty. Empty wedges stay blank.` : 'Every wedge is filled.';
+    };
+    const list = () => {
+      pal.replaceChildren(...sources.filter(s => s.wedges.some(w => w.n === m.n)).map(s => h('div', null,
+        h('h3', null, s.name),
+        h('div', { class: 'mix-row' }, s.wedges.filter(w => w.n === m.n).map((w, i) => h('button', {
+          type: 'button', draggable: 'true', title: `Wedge ${i + 1} of “${s.name}”`,
+          onclick: () => place(m.sel, w),
+          ondragstart: e => { carried = w; e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('text/plain', s.name); },
+          ondragend: () => { carried = null; },
+        }, h('img', { src: wedgeThumb(w), alt: '' }), `Wedge ${i + 1}`))))));
+    };
+    const slotAt = e => { const p = e.target.closest && e.target.closest('[data-slot]'); return p ? +p.dataset.slot : -1; };
+    prev.addEventListener('click', e => { const j = slotAt(e); if (j >= 0) { m.sel = j; show(); } });
+    prev.addEventListener('dragover', e => {
+      if (!carried || slotAt(e) < 0) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+      for (const p of prev.querySelectorAll('[data-slot]')) p.classList.toggle('over', p === e.target);
+    });
+    prev.addEventListener('dragleave', e => { if (e.target.classList) e.target.classList.remove('over'); });
+    prev.addEventListener('drop', e => { const j = slotAt(e); if (carried && j >= 0) { e.preventDefault(); place(j, carried); } });
+
+    const nSel = h('select', { onchange: e => { m.n = +e.target.value; m.slots = Array(m.n).fill(null); m.sel = 0; list(); show(); } },
+      counts.map(c => h('option', { value: c }, c === 1 ? 'Whole sheet' : `${c} wedges (${tally(c)} saved)`)));
+    nSel.value = m.n;
+    const pSel = h('select', { onchange: e => { m.pattern = e.target.value; show(); } },
+      h('option', { value: '' }, 'No cuts (plain paper)'),
+      lib.map(d => h('option', { value: d.name }, `${d.name} (${foldOf(d)}° fold)`)));
+    pSel.value = m.pattern;
+    list(); show();
+
+    const r = await dialog({
+      title: 'New snowflake from saved wedges', wide: 'p3',
+      content: [
+        h('div', { class: 'mix-top' },
+          h('label', { class: 'field' }, 'Number of wedges', nSel),
+          h('label', { class: 'field' }, 'Cut pattern from', pSel)),
+        h('div', { class: 'mix' },
+          h('div', { class: 'mix-left' }, prev, note,
+            h('button', { type: 'button', onclick: () => { m.slots[m.sel] = null; show(); } }, 'Empty the highlighted wedge')),
+          pal),
+      ],
+      buttons: [{ label: 'Cancel', value: null }, {
+        label: 'Create snowflake', kind: 'primary',
+        value: () => m.slots.some(Boolean) ? true : (note.textContent = 'Put a drawing on at least one wedge first.', undefined),
+      }],
+    });
+    if (!r || !await guardUnsaved('Start a new design?')) return;
+    openDesign(mixDesign(m));
+    // Open on the whole snowflake, ready to rearrange
+    lastTool.draw = 'pen';
+    setMode('draw'); fullView = state.drawN > 1;
+    syncControls(); setHint(); render();
+  }
+
   // ---- Menu
   const ACTIONS = {
+    mix: mixDialog,
     new: newDesign, open: openDialog, save: saveDesign, saveAs, delete: deleteDesign,
     import: importFile, export: exportDialog, print: printDialog, print3d: print3dDialog, settings: settingsDialog, help: helpDialog,
     kid: () => setKid(true), about: () => showSplash(true),
@@ -3021,8 +3573,8 @@
 
   // ---- Keyboard
   const KEYS = {
-    v: ['cut', 'select'], k: ['cut', 'pline'], p: ['cut', 'poly'], f: ['cut', 'free'], c: ['cut', 'circle'], e: ['cut', 'ellipse'],
-    r: ['cut', 'rect'], l: ['cut', 'line'], b: ['cut', 'curve'], d: ['draw', 'pen'], s: ['draw', 'stroke'],
+    k: ['cut', 'pline'], p: ['cut', 'poly'], f: ['cut', 'free'], c: ['cut', 'circle'], e: ['cut', 'ellipse'],
+    r: ['cut', 'rect'], l: ['cut', 'line'], b: ['cut', 'curve'], d: ['draw', 'pen'], s: ['draw', 'stroke'], m: ['draw', 'move'], t: ['draw', 'stamp'],
   };
   const SHORTCUTS = { s: 'save', o: 'open', p: 'print', e: 'export' };
   window.addEventListener('keydown', e => {
@@ -3049,10 +3601,12 @@
     if (e.altKey) return;
     if (k === 'escape') {
       if (!draft && !penDraft && selected < 0 && isFull()) setFull(false);
-      else { cancelDraft(); selected = -1; render(); }
+      else { cancelDraft(); selected = -1; drawSel = []; render(); }
     }
     else if (k === 'enter') finishPoly();
-    else if (k === 'delete' || k === 'backspace') { if (selected >= 0) { e.preventDefault(); removeShape(selected); } }
+    else if (k === 'delete' || k === 'backspace') { if (mode === 'cut' ? selected >= 0 : drawSel.length) { e.preventDefault(); removeSelected(); } }
+    else if (k === 'v') setTool('select');
+    else if (k === 't' && mode === 'draw') { setTool('stamp'); if ($('tools').hidden) openPick($('tools')); }
     else if (k === 'x') setTool('erase');
     else if (KEYS[k]) {
       const [m, t] = KEYS[k];

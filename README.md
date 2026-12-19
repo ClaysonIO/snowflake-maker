@@ -8,6 +8,11 @@ It runs entirely in the browser. There is no account, no server and no build ste
 
 - **Cut.** Draw the shapes to cut out of the folded paper: polyline slots (the default tool: click each corner of a zigzag cut), polygons, freehand shapes, circles, ellipses, rectangles and straight or curved slots. The unfolded snowflake updates with every cut, and paper that a cut separates from the middle falls away automatically.
 - **Draw.** Decorate the snowflake with a pen. Strokes repeat around the snowflake like a kaleidoscope, or stay on a single wedge. Drawings are printed, not cut.
+- **Stamps.** Ready-made pictures to put on a wedge: Florida in a Santa hat, a snowman, a Christmas palm tree, a Christmas tree, a star, a candy cane, a present, holly, a bauble and a Santa hat. Choosing the Stamp tool opens the pictures. They print, erase and 3D print like anything drawn by hand.
+- **Select.** In Draw mode the Select tool picks up a line or a whole stamp: drag to move it, a corner to resize it, the round handle to turn it. With Snap on (or Shift held) it turns in 15° steps.
+- **Move wedges.** With the Move wedges tool, drag one wedge of the whole snowflake onto another and their drawings swap places.
+- **Mix and match.** Menu → *New from saved wedges* builds a new snowflake from wedges drawn on saved designs: choose how many wedges, which design's cuts to use, and which drawing goes on each wedge.
+- **3D print.** Export a multi-colour 3MF ornament, with the drawings on one face and words and snowflakes on the other. Each word on the back can be given its own filament.
 - **Kid mode.** Locks the screen down to a pen, an eraser, colour swatches, three pen sizes and undo, all with big buttons. See below.
 - **Print and export.** At true size for Letter, Legal, Tabloid, A5, A4, A3, origami squares or a custom sheet:
   - a *fold-and-cut sheet*: the whole page, with the fold lines dashed and the parts to cut away shaded;
