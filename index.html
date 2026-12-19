@@ -2575,15 +2575,14 @@
   const printBlades = () => state.drawN > 1
     ? Array.from({ length: state.drawN }, (_, j) => wedgeAxis(j))
     : Array.from({ length: 360 / state.fold }, (_, k) => k * state.fold);
+  const colourGap = (c1, c2) => Math.hypot(...[1, 3, 5].map(i => parseInt(c1.slice(i, i + 2), 16) - parseInt(c2.slice(i, i + 2), 16)));
+  // The tool a drawn colour is printed with: the ink closest to it. Only a
+  // colour that is all but the paper's own is left as paper, so that a pale
+  // colour can never be matched to the paper and vanish from the print.
   function nearestTool(color) {
-    const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-    const a = rgb(color);
-    let best = 0, bd = Infinity;
-    state.print.tools.forEach((t, i) => {
-      const b = rgb(t), d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-      if (d < bd) { bd = d; best = i; }
-    });
-    return best;
+    const pr = state.print, inks = inkTools();
+    if (!inks.length || colourGap(color, pr.tools[pr.base]) < 36) return pr.base;
+    return inks.reduce((a, b) => colourGap(color, pr.tools[b]) < colourGap(color, pr.tools[a]) ? b : a);
   }
   // Tools other than the paper's; words and snowflakes are printed in these
   const inkTools = () => state.print.tools.map((_, i) => i).filter(i => i !== state.print.base);
@@ -2788,6 +2787,10 @@
       return { ...d, w: Math.max(d.w, minW), tool: nearestTool(d.color) };
     });
     if (thin) notes.push(`${thin} drawn line${thin === 1 ? ' was' : 's were'} thinner than ${MIN_LINE} mm and ${thin === 1 ? 'has' : 'have'} been thickened to print.`);
+    // Say so when colours that look different end up in the same tool
+    const shared = pr.tools.map((_, t) => [...new Set(ds.filter(d => d.tool === t).map(d => d.color.toLowerCase()))])
+      .map((cs, t) => cs.some(a => cs.some(b => colourGap(a, b) > 60)) ? `tool ${t + 1} (${cs.length} colours)` : '').filter(Boolean);
+    if (shared.length) notes.push(`Different drawn colours are sharing a filament: ${shared.join(', ')}. To keep them apart, add tools under Filaments and press “Match my drawing”.`);
     const sil0 = await raster(snowflakeMarkup(state.shapes, 'p3', '#fff'));
     for (let i = 0; i < N; i++) sil0[i] = sil0[i] > 127 ? 1 : 0;
     const front = new Uint8Array(N).fill(base);
